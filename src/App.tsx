@@ -9,6 +9,7 @@ import NowPlaying from "@/components/NowPlaying";
 import VideoPanel from "@/components/VideoPanel";
 import { MonitorSpeaker } from "lucide-react";
 import { Backdrop } from "@/components/Modal";
+import RemoteProgress, { remoteTime } from "@/components/RemoteProgress";
 import SharedPlaylistModal from "@/views/SharedPlaylistModal";
 import { TrackMenuHost } from "@/components/TrackMenu";
 import LyricsPanel from "@/components/LyricsPanel";
@@ -1417,13 +1418,14 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
       {devices.remote && !isPlaying && !devices.askSwitch && (
         <div role="status" className="fixed z-[94] bottom-[136px] left-1/2 -translate-x-1/2 flex items-center gap-3 rounded-xl bg-[#1b1b1e] text-white text-[13px] pl-2 pr-2 py-2 shadow-lg max-w-[min(560px,calc(100vw-32px))]">
           {devices.remote.track.cover ? <img src={devices.remote.track.cover} alt="" className="w-9 h-9 rounded-md object-cover shrink-0" /> : <MonitorSpeaker size={18} className="mx-2 shrink-0" />}
-          <span className="min-w-0">
+          <span className="min-w-0 flex-1">
             <span className="block text-[11px] text-white/60">Listening on {devices.remote.deviceName}</span>
             <span className="block font-medium truncate">
               {devices.remote.track.title} · {devices.remote.track.artist}
             </span>
+            <RemoteProgress remote={devices.remote} dark />
           </span>
-          <button onClick={() => devices.remote && playHere(devices.remote.track, devices.remote.position)} className="shrink-0 rounded-lg bg-white text-[#1b1b1e] font-semibold px-3 py-1.5 hover:bg-white/90">
+          <button onClick={() => devices.remote && playHere(devices.remote.track, remoteTime(devices.remote))} className="shrink-0 rounded-lg bg-white text-[#1b1b1e] font-semibold px-3 py-1.5 hover:bg-white/90">
             Play here
           </button>
         </div>
@@ -1435,9 +1437,15 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
               <MonitorSpeaker size={20} className="text-accent shrink-0" />
               <h2 className="text-[17px] font-semibold tracking-[-0.02em]">You're listening on {devices.askSwitch.deviceName}</h2>
             </div>
-            <p className="text-[13px] text-muted mt-2">
-              {devices.askSwitch.track.title} · {devices.askSwitch.track.artist} is playing there. Switch to this device? It will stop playing there.
-            </p>
+            <div className="flex items-center gap-3 mt-4 rounded-xl bg-elevated p-2.5">
+              {devices.askSwitch.track.cover ? <img src={devices.askSwitch.track.cover} alt="" className="w-11 h-11 rounded-md object-cover shrink-0" /> : null}
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-medium truncate">{devices.askSwitch.track.title}</span>
+                <span className="block text-[12px] text-muted truncate">{devices.askSwitch.track.artist}</span>
+                <RemoteProgress remote={devices.askSwitch} />
+              </span>
+            </div>
+            <p className="text-[13px] text-muted mt-3">Switch to this device? It will stop playing there.</p>
             <div className="flex justify-end gap-2 mt-5">
               <button onClick={devices.dismissSwitch} className="btn">
                 Cancel
@@ -1449,8 +1457,9 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
                   devices.allowPlayHere();
                   // Same song: carry on from where the other device was.
                   if (from && currentTrack?.id === from.track.id) {
-                    const elapsed = (Date.now() - from.updatedAt) / 1000;
-                    seek(Math.min(from.position + elapsed, Math.max(0, (from.track.duration || 0) - 1)));
+                    const at = Math.max(0, remoteTime(from) - 0.5);
+                    startAtRef.current = { id: from.track.id, at }; // if the song hasn't loaded yet
+                    seek(at); // if it has
                   }
                   setIsPlaying(true);
                 }}
