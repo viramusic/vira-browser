@@ -30,6 +30,7 @@ const portable = (t: Track): Track => ({
   cover: t.cover?.startsWith("http") ? t.cover : "",
   ...(t.provider ? { provider: t.provider } : {}),
   ...(t.sourceUrl ? { sourceUrl: t.sourceUrl } : {}),
+  ...(t.isrc ? { isrc: t.isrc } : {}),
 });
 
 const playableElsewhere = (t: Track) => !t.id.startsWith("local") && t.provider !== "local";

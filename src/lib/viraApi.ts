@@ -57,6 +57,7 @@ type ApiTrack = {
   } | null;
   playbackUrl?: string | null;
   lavalinkEncoded?: string | null;
+  isrc?: string | null;
   sourceUrl?: string | null;
 };
 
@@ -74,6 +75,7 @@ export function mapTrack(t: ApiTrack): Track {
     source,
     sourceUrl: t.sourceUrl || undefined,
     provider: t.provider,
+    ...(t.isrc ? { isrc: t.isrc } : {}),
   };
 }
 

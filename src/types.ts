@@ -23,6 +23,7 @@ export interface Track {
   source?: string; // file path or url (playable audio)
   sourceUrl?: string; // original page/url (e.g. YouTube link)
   provider?: string;
+  isrc?: string; // the recording's ID, used to find its exact lyrics
   queueSource?: QueueSource;
   recommendedFromId?: string;
   rowId?: string; // playlist row id on the server, needed to remove the track

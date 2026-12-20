@@ -211,7 +211,7 @@ export default function LyricsPanel({ track, isPlaying, onSeek, onClose }: Props
             )}
 
             {track && state.status === "ready" && !instrumental && (!synced || synced.length === 0) && !plain && (
-              <EmptyLyrics message="No lyrics found for this track." sub="Try a different track, or add lyrics for it on LRCLIB." dark={dark} big={big} />
+              <EmptyLyrics message="No lyrics found for this track." sub="lrc.red and LRCLIB don't have lyrics for this song yet." dark={dark} big={big} />
             )}
           </div>
         </div>

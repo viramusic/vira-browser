@@ -41,56 +41,64 @@ function parseLrc(lrc: string): LyricLine[] {
   return lines.filter((l, i) => !(l.text === "" && (i === 0 || i === lines.length - 1)));
 }
 
+// lrc.red asks every app to say who it is. A browser can't set User-Agent, so this goes in X-Client-ID.
+const CLIENT_ID = "Vira (https://vira.wtf; support@vira.wtf)";
+
 async function fetchJson<T>(url: string, headers?: Record<string, string>): Promise<T> {
-  const res = await fetch(url, {
-    headers: {
-      "X-Client-ID": "Vira/0.2.0 (https://vira.wtf; support@vira.wtf)",
-      ...(headers || {}),
-    },
-  });
-  if (!res.ok) {
-    throw new Error(`Lyrics request failed: ${res.status}`);
-  }
+  const res = await fetch(url, { headers: { "X-Client-ID": CLIENT_ID, ...(headers || {}) } });
+  if (!res.ok) throw new Error(`Lyrics request failed: ${res.status}`);
   return (await res.json()) as T;
 }
 
-async function fetchText(url: string, headers?: Record<string, string>): Promise<string> {
-  const res = await fetch(url, { headers: { "X-Client-ID": "Vira/0.2.0 (https://vira.wtf; support@vira.wtf)", ...(headers || {}) } });
+async function fetchText(url: string): Promise<string | null> {
+  const res = await fetch(url, { headers: { "X-Client-ID": CLIENT_ID } });
+  if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Lyrics request failed: ${res.status}`);
   return await res.text();
 }
 
+const ISRC = /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/;
+
+/** "Blinding Lights (feat. X) - Remastered" → "blinding lights", for comparing titles from different services. */
+const plainTitle = (t: string) =>
+  t
+    .toLowerCase()
+    .replace(/\s*[([].*?[)\]]/g, "")
+    .replace(/\s+-\s+.*$/, "")
+    .replace(/\bfeat\.?.*$/, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+const words = (t: string) => new Set(t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1));
+
+async function lrcRedByIsrc(isrc: string, color: string | null = null): Promise<LyricsResult | null> {
+  const lrc = await fetchText(`https://lrc.red/s/${encodeURIComponent(isrc)}.lrc`);
+  const synced = lrc ? parseLrc(lrc) : [];
+  return synced.length > 0 ? { plainLyrics: null, syncedLyrics: synced, instrumental: false, source: "lrc.red", color } : null;
+}
+
+/** lrc.red: the exact recording by ISRC when we know it, otherwise a search that only accepts the same song. */
 async function fetchLrcRed(track: Track): Promise<LyricsResult | null> {
   try {
-    const q = `${track.title} ${track.artist}`.trim();
-    const search = await fetchJson<any>(`https://lrc.red/search.json?q=${encodeURIComponent(q)}`);
-    const hits = Array.isArray(search?.hits) ? search.hits : [];
-    if (hits.length === 0) return null;
-
-    const target = Math.round(track.duration || 0);
-    const scored = hits
-      .map((h: any) => {
+    if (track.isrc && ISRC.test(track.isrc)) {
+      const exact = await lrcRedByIsrc(track.isrc);
+      if (exact) return exact;
+    }
+    const search = await fetchJson<any>(`https://lrc.red/search.json?q=${encodeURIComponent(`${track.title} ${track.artist}`.trim())}`);
+    const hits: any[] = Array.isArray(search?.hits) ? search.hits : [];
+    const title = plainTitle(track.title);
+    const artists = words(track.artist);
+    const target = track.duration || 0;
+    const best = hits
+      .filter((h) => {
+        const t = plainTitle(String(h.title || ""));
+        const sameTitle = !!title && (t === title || t.startsWith(title) || title.startsWith(t));
+        const sameArtist = artists.size === 0 || [...words(String(h.artist || ""))].some((w) => artists.has(w));
         const dur = Number(h.duration) || 0;
-        const durScore = target > 0 && dur > 0 ? Math.abs(dur - target) : 999;
-        const titleScore = String(h.title || "").toLowerCase().includes(track.title.toLowerCase()) ? 0 : 1;
-        return { h, score: titleScore * 10000 + durScore };
+        const sameLength = !target || !dur || Math.abs(dur - target) <= 8;
+        return sameTitle && sameArtist && sameLength && ISRC.test(String(h.isrc || ""));
       })
-      .sort((a: any, b: any) => a.score - b.score);
-    const best = scored[0]?.h;
-    const isrc = best?.isrc;
-    if (!isrc) return null;
-
-    // Prefer LRC (easy to parse). TTML is available too.
-    const lrcText = await fetchText(`https://lrc.red/s/${encodeURIComponent(isrc)}.lrc`);
-    const synced = parseLrc(lrcText);
-    if (synced.length === 0) return null;
-    return {
-      plainLyrics: null,
-      syncedLyrics: synced,
-      instrumental: false,
-      source: "lrc.red",
-      color: best?.color ?? null,
-    };
+      .sort((a, b) => Math.abs((Number(a.duration) || 0) - target) - Math.abs((Number(b.duration) || 0) - target))[0];
+    return best ? await lrcRedByIsrc(best.isrc, best.color ?? null) : null;
   } catch {
     return null;
   }
