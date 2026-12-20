@@ -196,20 +196,20 @@ export default function HomeView({ config, isPlaying, localTracks, recentTracks,
           />
         )}
 
-        <section className="relative pt-7 min-h-[212px]">
+        <section className="relative pt-7 min-h-[212px] max-md:pt-5 max-md:min-h-0">
           <WaveCanvas playing={isPlaying} className="absolute right-6 top-3 w-[38%] max-w-[420px] h-[190px] text-accent" />
           {layout === "studio" ? (
             <>
               <p className="label relative">Your station</p>
-              <h1 className="display relative mt-2 text-[76px] text-primary leading-[0.9]">
+              <h1 className="display relative mt-2 text-[76px] max-md:text-[52px] text-primary leading-[0.9]">
                 {partOfDay()} <i className="text-accent">drift</i>
               </h1>
               <p className="relative mt-3 text-[13px] text-muted">An endless mix tuned to what you've been playing.</p>
             </>
           ) : (
             <h1 className="wide relative font-bold tracking-[-0.045em] text-primary leading-[0.92]">
-              <span className="block text-[50px]">My</span>
-              <span className="block text-[78px] text-accent">Wave</span>
+              <span className="block text-[50px] max-md:text-[40px]">My</span>
+              <span className="block text-[78px] max-md:text-[62px] text-accent">Wave</span>
             </h1>
           )}
           <div className="relative mt-5 flex items-center gap-2">
@@ -220,7 +220,7 @@ export default function HomeView({ config, isPlaying, localTracks, recentTracks,
               <SlidersHorizontal size={15} />
             </button>
             {hint && (
-              <div className="ml-1 h-8 flex items-center rounded-lg bg-panel text-[13px] px-3 gap-2.5">
+              <div className="ml-1 h-8 flex items-center rounded-lg bg-panel text-[13px] px-3 gap-2.5 max-md:hidden">
                 <button onClick={openConfigure} className="font-medium text-primary">
                   <span className="text-accent font-semibold">New!</span> Set the mood of your wave
                 </button>

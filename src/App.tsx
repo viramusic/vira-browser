@@ -10,6 +10,7 @@ import VideoPanel from "@/components/VideoPanel";
 import { MonitorSpeaker } from "lucide-react";
 import { Backdrop } from "@/components/Modal";
 import RemoteProgress, { remoteTime } from "@/components/RemoteProgress";
+import MobileShell, { useIsPhone } from "@/components/MobileShell";
 import SharedPlaylistModal from "@/views/SharedPlaylistModal";
 import { TrackMenuHost } from "@/components/TrackMenu";
 import LyricsPanel from "@/components/LyricsPanel";
@@ -1307,12 +1308,25 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
     </>
   );
   const layout = config.layout;
+  const isPhone = useIsPhone();
 
   return (
     <LayoutContext.Provider value={layout}>
     <ActionsProvider value={actions}>
       <TrackMenuHost />
-      {layout === "studio" ? (
+      {isPhone ? (
+        <MobileShell
+          route={route}
+          overlay={overlay}
+          initial={profile.initial}
+          avatar={profile.avatar}
+          player={playerProps}
+          onNavigate={navigate}
+          onOpen={setOverlay}
+        >
+          {pages}
+        </MobileShell>
+      ) : layout === "studio" ? (
         <div className="h-full w-full bg-app text-primary flex flex-col overflow-hidden">
           <TopBar {...shellProps} />
           <div className="flex-1 min-h-0 flex">

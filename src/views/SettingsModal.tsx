@@ -109,12 +109,12 @@ function Card({ title, children }: { title?: string; children: React.ReactNode }
 
 function Row({ label, hint, children }: { label: string; hint: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-6 min-h-[58px] py-2">
+    <div className="flex items-center justify-between gap-6 min-h-[58px] py-2 max-md:flex-col max-md:items-stretch max-md:gap-2.5">
       <div className="min-w-0">
         <div className="text-[14px] font-medium text-primary">{label}</div>
         <div className="text-[12px] text-muted mt-0.5">{hint}</div>
       </div>
-      <div className="shrink-0">{children}</div>
+      <div className="shrink-0 max-md:self-start max-md:max-w-full max-md:overflow-x-auto">{children}</div>
     </div>
   );
 }
@@ -243,24 +243,24 @@ export default function SettingsModal(props: Props) {
   };
 
   return (
-    <Backdrop onClose={onClose} label="Settings" className="items-center justify-center p-6">
-      <div className="relative w-full max-w-[940px] h-full max-h-[700px] rounded-[20px] bg-app p-2 flex shadow-dialog animate-scale-in">
-        <div className="w-[230px] shrink-0 flex flex-col pr-2 min-h-0">
-          <div className="relative shrink-0">
+    <Backdrop onClose={onClose} label="Settings" className="items-center justify-center p-6 max-md:p-0">
+      <div className="relative w-full max-w-[940px] h-full max-h-[700px] rounded-[20px] bg-app p-2 flex shadow-dialog animate-scale-in max-md:max-h-none max-md:rounded-none max-md:flex-col max-md:p-0">
+        <div className="w-[230px] shrink-0 flex flex-col pr-2 min-h-0 max-md:w-full max-md:pr-0 max-md:pt-2 max-md:border-b max-md:border-[color:var(--border-subtle)]">
+          <div className="relative shrink-0 max-md:hidden">
             <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search settings…" aria-label="Search settings" className="field pl-9 bg-elevated-2" />
           </div>
-          <nav aria-label="Settings" className="flex-1 min-h-0 overflow-y-auto no-scrollbar py-2">
+          <nav aria-label="Settings" className="flex-1 min-h-0 overflow-y-auto no-scrollbar py-2 max-md:flex max-md:overflow-x-auto max-md:overflow-y-hidden max-md:px-2 max-md:gap-1">
             {groups.map((g) => (
-              <div key={g.label} className="mb-2">
-                <div className="px-2.5 pt-2 pb-1.5 text-[12px] font-medium text-muted">{g.label}</div>
+              <div key={g.label} className="mb-2 max-md:mb-0 max-md:flex max-md:gap-1">
+                <div className="px-2.5 pt-2 pb-1.5 text-[12px] font-medium text-muted max-md:hidden">{g.label}</div>
                 {g.items.map((i) => (
                   <button
                     key={i.id}
                     aria-current={section === i.id ? "page" : undefined}
                     onClick={() => setSection(i.id)}
                     className={cn(
-                      "w-full h-8 mb-px px-2.5 rounded-lg flex items-center gap-2.5 text-[13px] font-medium transition-colors",
+                      "w-full h-8 mb-px px-2.5 rounded-lg flex items-center gap-2.5 text-[13px] font-medium transition-colors max-md:w-auto max-md:shrink-0 max-md:whitespace-nowrap",
                       section === i.id ? "bg-elevated-2 text-primary" : "text-primary/75 hover:bg-hover",
                     )}
                   >
@@ -271,7 +271,7 @@ export default function SettingsModal(props: Props) {
             ))}
             {groups.length === 0 && <p className="p-2.5 text-[13px] text-muted">No settings match “{query.trim()}”.</p>}
           </nav>
-          <div className="shrink-0 flex items-center gap-2.5 p-2 rounded-xl bg-elevated-2">
+          <div className="shrink-0 flex items-center gap-2.5 p-2 rounded-xl bg-elevated-2 max-md:hidden">
             <span className="w-8 h-8 rounded-lg bg-app flex items-center justify-center text-[13px] font-medium">{profile.initial}</span>
             <span className="min-w-0 flex-1">
               <span className="block text-[13px] font-medium truncate">{profile.displayName}</span>
@@ -283,7 +283,7 @@ export default function SettingsModal(props: Props) {
           </div>
         </div>
 
-        <div className="flex-1 min-w-0 rounded-[14px] bg-modal overflow-y-auto p-5">
+        <div className="flex-1 min-w-0 min-h-0 rounded-[14px] bg-modal overflow-y-auto p-5 max-md:rounded-none max-md:p-4">
           <div className="flex items-start justify-between mb-5">
             <div>
               <h2 className="text-[18px] font-semibold">{current.label}</h2>
@@ -296,7 +296,7 @@ export default function SettingsModal(props: Props) {
 
           {section === "account" && (
             <Card>
-              <Row label="Display name" hint="Shown on your profile and playlists. Saved on this device.">
+              <Row label="Display name" hint="Shown on your profile and playlists.">
                 <form
                   className="flex gap-2"
                   onSubmit={(e) => {

@@ -165,7 +165,7 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
               : `${filter} show up here once you like songs or add them to a playlist.`}
         </p>
       ) : layout === "grid" ? (
-        <div className="mt-6 grid gap-6 grid-cols-[repeat(auto-fill,minmax(176px,1fr))]">
+        <div className="mt-6 grid gap-6 grid-cols-[repeat(auto-fill,minmax(176px,1fr))] max-md:grid-cols-2 max-md:gap-4">
           {entries.map((e) => (
             <button key={e.key} onClick={e.open} className="group text-left min-w-0 rounded-lg">
               <span className={cn("block overflow-hidden transition-[filter] group-hover:brightness-95", e.round ? "rounded-full" : "rounded-lg")}>{e.art}</span>
