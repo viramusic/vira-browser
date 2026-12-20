@@ -10,6 +10,14 @@ export type SharedLink = { type: "track" | "playlist"; id: string };
 
 export const linkFor = ({ type, id }: SharedLink) => `${LINK_BASE}/${type}?id=${encodeURIComponent(id)}`;
 
+/** open.vira.wtf/track?id=… (the web player's own address for a shared link) as a vira:// link, or null. */
+export function linkFromAddress(loc: { pathname: string; search: string }): string | null {
+  const type = loc.pathname.replace(/\/+$/, "").slice(1);
+  if (type !== "track" && type !== "playlist") return null;
+  const id = new URLSearchParams(loc.search).get("id");
+  return id ? `vira://${type}?id=${id}` : null;
+}
+
 /** Links can come from anywhere, so accept only the two known kinds with a well-formed id. */
 export function parseLink(url: string): SharedLink | null {
   const m = url.match(/^vira:\/\/(track|playlist)\/?\?id=([\w.-]+)$/);

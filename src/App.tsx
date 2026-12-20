@@ -24,7 +24,7 @@ import ProfileModal from "@/views/ProfileModal";
 import AuthView from "@/views/AuthView";
 import OnboardingView from "@/views/OnboardingView";
 import { findVideo, getVideoStreams, prepareVideo, type VideoStreams } from "@/lib/video";
-import { linkFor, loadSharedPlaylist, loadSharedTrack, parseLink, shareId, type SharedPlaylist } from "@/lib/share";
+import { linkFor, linkFromAddress, loadSharedPlaylist, loadSharedTrack, parseLink, shareId, type SharedPlaylist } from "@/lib/share";
 import { startEngine } from "@/lib/media";
 import { useDevicePlayback } from "@/lib/devices";
 import { getTime, onTime, setTime as setCurrentTime } from "@/lib/clock";
@@ -53,6 +53,15 @@ import { listen } from "@tauri-apps/api/event";
 
 function onboardingDoneKey(userId?: string | null) {
   return `vira.onboarding.done.${userId || "guest"}`;
+}
+
+const PENDING_LINK = "vira.pendingLink";
+if (typeof window !== "undefined" && !isTauri()) {
+  const url = linkFromAddress(window.location);
+  if (url) {
+    sessionStorage.setItem(PENDING_LINK, url);
+    window.history.replaceState(null, "", "/");
+  }
 }
 
 export default function App() {
@@ -940,9 +949,11 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
   // Shared links (vira://…) that open the app.
   const [sharedPlaylist, setSharedPlaylist] = useState<SharedPlaylist | null>(null);
   const openLinkRef = useRef<(url: string) => Promise<void>>(async () => {});
+  const openedLinkRef = useRef(false);
   openLinkRef.current = async (url) => {
     const link = parseLink(url);
     if (!link) return setNotice("That link doesn't work in Vira.");
+    openedLinkRef.current = true; // a song opened from a link wins over picking up the last one
     try {
       if (link.type === "track") await playTrack(await loadSharedTrack(link.id), "play");
       else setSharedPlaylist(await loadSharedPlaylist(link.id));
@@ -950,6 +961,18 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
       setNotice(err instanceof Error ? err.message : "Couldn't open that link.");
     }
   };
+  // The web player opens the same links from its own address, like open.vira.wtf/track?id=….
+  // It's kept until it has opened, so it survives signing in first.
+  useEffect(() => {
+    if (isTauri()) return;
+    const url = sessionStorage.getItem(PENDING_LINK);
+    if (!url) return;
+    const timer = window.setTimeout(() => {
+      sessionStorage.removeItem(PENDING_LINK);
+      void openLinkRef.current(url);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, []);
   useEffect(() => {
     if (!isTauri()) return;
     const take = () =>
@@ -1165,6 +1188,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
     pause: () => setIsPlaying(false),
     notify: setNotice,
     resume: (track, at) => {
+      if (openedLinkRef.current) return;
       startAtRef.current = { id: track.id, at };
       setCurrentTime(at); // shows the spot before the song loads
       setQueue([track]);
