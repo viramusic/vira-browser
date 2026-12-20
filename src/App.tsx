@@ -1,3 +1,4 @@
+import { useMediaSession } from "@/lib/mediaSession";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import TopBar from "@/components/TopBar";
 import TitleBar from "@/components/TitleBar";
@@ -911,6 +912,17 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
     setCurrentTime(time);
   }, []);
 
+  useMediaSession({
+    track: currentTrack ?? null,
+    isPlaying,
+    duration,
+    onPlay: () => queueRef.current.length > 0 && setIsPlaying(true),
+    onPause: () => setIsPlaying(false),
+    onNext: nextTrack,
+    onPrev: prevTrack,
+    onSeek: seek,
+  });
+
   const handleWaveConfigChange = useCallback(
     async (wave: WaveConfig) => {
       const next = { ...config, wave };
@@ -1316,6 +1328,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
       <TrackMenuHost />
       {isPhone ? (
         <MobileShell
+          layout={layout}
           route={route}
           overlay={overlay}
           initial={profile.initial}

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { Pause, Play, SkipForward } from "lucide-react";
 import type { Route } from "@/types";
+import type { LayoutId as Layout } from "@/types";
 import { cn } from "@/lib/utils";
 import { useTime } from "@/lib/clock";
 import Avatar from "@/components/Avatar";
@@ -26,6 +27,7 @@ export function useIsPhone() {
 type Overlay = "search" | "settings" | "profile";
 
 interface Props {
+  layout: Layout;
   route: Route;
   overlay: Overlay | null;
   initial: string;
@@ -36,17 +38,30 @@ interface Props {
   children: React.ReactNode;
 }
 
-/** The page, a small player that opens the lyrics, and a tab bar along the bottom, like a phone music app. */
-export default function MobileShell({ route, overlay, initial, avatar, player, onNavigate, onOpen, children }: Props) {
+/**
+ * The page, a small player that opens the lyrics, and a tab bar along the bottom, like a phone music app.
+ * Each layout from Settings has its own phone look: Classic is flat, Float floats rounded cards over the
+ * background, and Studio is edge to edge with accent highlights.
+ */
+export default function MobileShell({ layout, route, overlay, initial, avatar, player, onNavigate, onOpen, children }: Props) {
   const time = useTime();
   const { track, isPlaying, duration } = player;
+  const float = layout === "float";
+  const studio = layout === "studio";
   const tab = (label: string, active: boolean, onClick: () => void, icon: React.ReactNode) => (
     <button
       aria-label={label}
       aria-current={active ? "page" : undefined}
       onClick={onClick}
-      className={cn("flex-1 flex flex-col items-center gap-0.5 pt-2 pb-1 text-[10.5px] font-medium", active ? "text-primary" : "text-muted")}
+      className={cn(
+        "relative flex-1 flex flex-col items-center gap-0.5 pt-2 pb-1 text-[10.5px] font-medium transition-colors",
+        active ? (studio ? "text-accent" : "text-primary") : "text-muted",
+        float && "rounded-full pb-1.5",
+        float && active && "bg-elevated-2",
+        studio && "uppercase tracking-[0.08em] text-[9.5px]",
+      )}
     >
+      {studio && active && <span aria-hidden="true" className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-[3px] rounded-b-full bg-accent" />}
       <span className="h-6 flex items-center">{icon}</span>
       {label}
     </button>
@@ -54,13 +69,13 @@ export default function MobileShell({ route, overlay, initial, avatar, player, o
 
   return (
     <div className="h-full w-full bg-app text-primary flex flex-col overflow-hidden">
-      <main className="flex-1 min-h-0 overflow-hidden bg-panel relative">{children}</main>
+      <main className={cn("flex-1 min-h-0 overflow-hidden bg-panel relative", float && "m-2 mb-1 rounded-[22px] shadow-soft")}>{children}</main>
 
       {track && (
-        <div className="relative mx-2 mb-1 mt-1 rounded-xl bg-elevated shadow-lg overflow-hidden">
-          <div className="flex items-center gap-3 p-2">
+        <div className={cn("relative overflow-hidden", float ? "mx-3 mb-2 mt-1 rounded-full bg-elevated shadow-dialog" : studio ? "border-t border-[color:var(--border-subtle)] bg-panel" : "mx-2 mb-1 mt-1 rounded-xl bg-elevated shadow-lg")}>
+          <div className={cn("flex items-center gap-3 p-2", float && "pr-3", studio && "px-3")}>
             <button onClick={player.onToggleLyrics} aria-label="Open lyrics" className="flex items-center gap-3 min-w-0 flex-1 text-left">
-              <TrackArt cover={track.cover} className="w-10 h-10 rounded-md shrink-0" />
+              <TrackArt cover={track.cover} className={cn("w-10 h-10 shrink-0", float ? "rounded-full" : studio ? "rounded-none" : "rounded-md")} />
               <span className="min-w-0">
                 <span className="block text-[13px] font-semibold truncate">{track.title}</span>
                 <span className="block text-[12px] text-muted truncate">{track.artist}</span>
@@ -73,13 +88,25 @@ export default function MobileShell({ route, overlay, initial, avatar, player, o
               <SkipForward size={20} fill="currentColor" />
             </button>
           </div>
-          <span aria-hidden="true" className="absolute left-2 right-2 bottom-0 h-[2px] rounded-full bg-[color:var(--border-subtle)]">
-            <span className="block h-full rounded-full bg-primary" style={{ width: `${duration > 0 ? Math.min(100, (time / duration) * 100) : 0}%` }} />
+          <span
+            aria-hidden="true"
+            className={cn("absolute bottom-0 rounded-full bg-[color:var(--border-subtle)]", float ? "left-8 right-8 h-[2px]" : studio ? "left-0 right-0 top-0 bottom-auto h-[3px] rounded-none" : "left-2 right-2 h-[2px]")}
+          >
+            <span className={cn("block h-full rounded-full", studio ? "bg-accent" : "bg-primary")} style={{ width: `${duration > 0 ? Math.min(100, (time / duration) * 100) : 0}%` }} />
           </span>
         </div>
       )}
 
-      <nav aria-label="Main" className="shrink-0 flex border-t border-[color:var(--border-subtle)] pb-[env(safe-area-inset-bottom)]">
+      <nav
+        aria-label="Main"
+        className={cn(
+          "shrink-0 flex",
+          float
+            ? "mx-3 mb-[max(8px,env(safe-area-inset-bottom))] p-1 rounded-full bg-elevated shadow-dialog"
+            : "border-t border-[color:var(--border-subtle)] pb-[env(safe-area-inset-bottom)]",
+          studio && "bg-panel",
+        )}
+      >
         {tab("Home", !overlay && route.view === "home", () => onNavigate({ view: "home" }), <HomeIcon />)}
         {tab("Search", overlay === "search", () => onOpen("search"), <SearchIcon />)}
         {tab("Library", !overlay && route.view !== "home", () => onNavigate({ view: "library" }), <LibraryIcon />)}
