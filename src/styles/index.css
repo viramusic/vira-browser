@@ -121,6 +121,16 @@ body,
   overflow: hidden;
 }
 
+/* Added to an iPhone home screen, "100%" can stop short of the bottom of the screen; the dynamic
+   viewport height always fills it. */
+@supports (height: 100dvh) {
+  html,
+  body,
+  #root {
+    height: 100dvh;
+  }
+}
+
 body {
   font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   background: var(--bg-app);

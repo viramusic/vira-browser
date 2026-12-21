@@ -40,7 +40,7 @@ import {
 import { fetchLyrics } from "@/lib/lyrics";
 import type { Mix } from "@/lib/mixes";
 import { DEFAULT_CONFIG, type AppConfig, type Track, type Route, type WaveConfig } from "@/types";
-import { API_ORIGIN, mediaUrl, clamp, trackCover, uid } from "@/lib/utils";
+import { API_ORIGIN, mediaUrl, clamp, cn, trackCover, uid } from "@/lib/utils";
 import { clearSession, getSessionUser, type AuthUser } from "@/lib/auth";
 import { getOnboardingState, getSimilarTracks, postListeningHistory, authHeaders } from "@/lib/viraApi";
 import { isTauri } from "@/lib/utils";
@@ -1460,6 +1460,22 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
   );
   const layout = config.layout;
   const isPhone = useIsPhone();
+  // "Listening on Desktop app" with a Play here button, while another device plays and this one doesn't.
+  const remoteBanner = devices.remote && !isPlaying && !devices.askSwitch ? (
+    <div role="status" className={cn(isPhone ? "flex w-full" : "fixed z-[94] bottom-[136px] left-1/2 -translate-x-1/2 flex", "items-center gap-3 rounded-xl bg-[#1b1b1e] text-white text-[13px] pl-2 pr-2 py-2 shadow-lg max-w-[min(560px,calc(100vw-32px))]")}>
+          {devices.remote.track.cover ? <img src={devices.remote.track.cover} alt="" className="w-9 h-9 rounded-md object-cover shrink-0" /> : <MonitorSpeaker size={18} className="mx-2 shrink-0" />}
+          <span className="min-w-0 flex-1">
+            <span className="block text-[11px] text-white/60">Listening on {devices.remote.deviceName}</span>
+            <span className="block font-medium truncate">
+              {devices.remote.track.title} · {devices.remote.track.artist}
+            </span>
+            <RemoteProgress remote={devices.remote} dark />
+          </span>
+          <button onClick={() => devices.remote && playHere(devices.remote.track, remoteTime(devices.remote))} className="shrink-0 rounded-lg bg-white text-[#1b1b1e] font-semibold px-3 py-1.5 hover:bg-white/90">
+            Play here
+          </button>
+        </div>
+  ) : null;
 
   return (
     <LayoutContext.Provider value={layout}>
@@ -1476,6 +1492,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
           player={playerProps}
           onNavigate={navigate}
           onOpen={setOverlay}
+          banner={remoteBanner}
         >
           {pages}
         </MobileShell>
@@ -1584,21 +1601,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
           onClose={() => setOverlay(null)}
         />
       )}
-      {devices.remote && !isPlaying && !devices.askSwitch && (
-        <div role="status" className="fixed z-[94] bottom-[136px] left-1/2 -translate-x-1/2 flex items-center gap-3 rounded-xl bg-[#1b1b1e] text-white text-[13px] pl-2 pr-2 py-2 shadow-lg max-w-[min(560px,calc(100vw-32px))]">
-          {devices.remote.track.cover ? <img src={devices.remote.track.cover} alt="" className="w-9 h-9 rounded-md object-cover shrink-0" /> : <MonitorSpeaker size={18} className="mx-2 shrink-0" />}
-          <span className="min-w-0 flex-1">
-            <span className="block text-[11px] text-white/60">Listening on {devices.remote.deviceName}</span>
-            <span className="block font-medium truncate">
-              {devices.remote.track.title} · {devices.remote.track.artist}
-            </span>
-            <RemoteProgress remote={devices.remote} dark />
-          </span>
-          <button onClick={() => devices.remote && playHere(devices.remote.track, remoteTime(devices.remote))} className="shrink-0 rounded-lg bg-white text-[#1b1b1e] font-semibold px-3 py-1.5 hover:bg-white/90">
-            Play here
-          </button>
-        </div>
-      )}
+      {!isPhone && remoteBanner}
       {devices.askSwitch && (
         <Backdrop onClose={devices.dismissSwitch} label="Switch device" className="items-center justify-center p-6">
           <div className="w-full max-w-[380px] rounded-2xl bg-surface p-5 shadow-dialog animate-scale-in">

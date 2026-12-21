@@ -1,3 +1,4 @@
+import { mainArtist } from "@/lib/artists";
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/viraApi";
 
@@ -9,7 +10,7 @@ async function lookup(name: string) {
   if (active >= 3) await new Promise<void>(resolve => waiting.push(resolve));
   active++;
   try {
-    const result = await apiFetch<{ image: string }>("/api/v1/catalog/artist/photo?name=" + encodeURIComponent(name));
+    const result = await apiFetch<{ image: string }>("/api/v1/catalog/artist/photo?name=" + encodeURIComponent(mainArtist(name)));
     return result.image;
   } finally {
     active--;

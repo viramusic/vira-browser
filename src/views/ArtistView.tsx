@@ -1,3 +1,4 @@
+import { mainArtist } from "@/lib/artists";
 import ArtistAvatar from "@/components/ArtistAvatar";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, ChevronRight, Disc3, Play, X } from "lucide-react";
@@ -22,7 +23,9 @@ export default function ArtistBrowser({ children }: { children: ReactNode }) {
   const [stack, setStack] = useState<Page[]>([]);
   const page = stack[stack.length - 1];
   const push = useCallback((next: Page) => setStack(prev => [...prev, next]), []);
-  const open = useCallback((name: string) => setStack(prev => {
+  // A combined name such as "Drake, Future" opens the main artist, who has a page.
+  const open = useCallback((combined: string) => setStack(prev => {
+    const name = mainArtist(combined);
     const current = prev[prev.length - 1];
     if (current?.name === name) return current.release || current.all ? prev.slice(0, -1) : prev;
     return [...prev, { name }];
@@ -37,7 +40,14 @@ export default function ArtistBrowser({ children }: { children: ReactNode }) {
     apiFetch<Profile>(base + "artist?" + query, { signal: controller.signal }).then(profile => {
       if (!controller.signal.aborted) setStack(prev => prev[prev.length - 1] === page
         ? [...prev.slice(0, -1), { name: profile.name, profile }] : prev);
-    }).catch(e => { if (!controller.signal.aborted) setError(e.message); });
+    }).catch(e => {
+      if (controller.signal.aborted) return;
+      // "Santan Dave and Tems" isn't split up front, since bands use "and" too; if it isn't found, try the first one.
+      const first = !page.id && page.name.split(/\s+and\s+/i)[0].trim();
+      if (first && first !== page.name) {
+        setStack(prev => prev[prev.length - 1] === page ? [...prev.slice(0, -1), { name: first }] : prev);
+      } else setError(e.message);
+    });
     return () => controller.abort();
   }, [page, retry]);
   const close = () => setStack([]);

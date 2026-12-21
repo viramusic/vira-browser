@@ -36,6 +36,8 @@ interface Props {
   player: Omit<ComponentProps<typeof PlayerBar>, "variant">;
   onNavigate: (route: Route) => void;
   onOpen: (overlay: Overlay) => void;
+  /** Shown just above the mini player, such as "Listening on Desktop app". */
+  banner?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -44,7 +46,7 @@ interface Props {
  * Each layout from Settings has its own phone look: Classic is flat, Float floats rounded cards over the
  * background, and Studio is edge to edge with accent highlights.
  */
-export default function MobileShell({ layout, route, overlay, initial, avatar, player, onNavigate, onOpen, children }: Props) {
+export default function MobileShell({ layout, route, overlay, initial, avatar, player, onNavigate, onOpen, banner, children }: Props) {
   const time = useTime();
   const { track, isPlaying, duration } = player;
   const float = layout === "float";
@@ -69,8 +71,11 @@ export default function MobileShell({ layout, route, overlay, initial, avatar, p
   );
 
   return (
-    <div className="h-full w-full bg-app text-primary flex flex-col overflow-hidden">
+    // Added to the home screen, iPhone draws the app under the clock, so the top leaves room for it.
+    <div className="h-full w-full bg-app text-primary flex flex-col overflow-hidden pt-[env(safe-area-inset-top)]">
       <main className={cn("flex-1 min-h-0 overflow-hidden bg-panel relative", float && "m-2 mb-1 rounded-[22px] shadow-soft")}>{children}</main>
+
+      {banner && <div className="shrink-0 px-2 pt-1.5">{banner}</div>}
 
       {track && (
         <div className={cn("relative overflow-hidden", float ? "mx-3 mb-2 mt-1 rounded-full bg-elevated shadow-dialog" : studio ? "border-t border-[color:var(--border-subtle)] bg-panel" : "mx-2 mb-1 mt-1 rounded-xl bg-elevated shadow-lg")}>
