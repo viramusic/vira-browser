@@ -8,7 +8,7 @@ export interface LyricLine {
 export interface LyricsResult {
   plainLyrics: string | null;
   syncedLyrics: LyricLine[] | null;
-  source: "lrclib" | "lrc.red";
+  source: "lrclib" | "lrc.red" | "lyrics.ovh";
   instrumental?: boolean;
   color?: string | null;
 }
@@ -164,9 +164,46 @@ async function fetchLrclib(track: Track): Promise<LyricsResult | null> {
   return null;
 }
 
-export async function fetchLyrics(track: Track): Promise<LyricsResult | null> {
-  // Try lrc.red first (word/syllable-synced sources), then LRCLIB.
-  const lrcRed = await fetchLrcRed(track);
-  if (lrcRed?.syncedLyrics?.length || lrcRed?.plainLyrics) return lrcRed;
-  return await fetchLrclib(track);
+/** lyrics.ovh: plain lyrics only, the last thing tried. */
+async function fetchLyricsOvh(track: Track): Promise<LyricsResult | null> {
+  const artist = (track.artist || "").split(/,| & | feat\.? | ft\.? /i)[0].trim();
+  const title = (track.title || "").replace(/\s*[([](feat|ft|with)\.?[^)\]]*[)\]]/gi, "").trim();
+  if (!artist || !title) return null;
+  try {
+    const res = await fetch(`https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(title)}`, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return null;
+    const text = String(((await res.json()) as { lyrics?: string }).lyrics ?? "")
+      .replace(/^Paroles de la chanson[^\n]*\n/i, "")
+      .replace(/\r\n/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    return text ? { plainLyrics: text, syncedLyrics: null, instrumental: false, source: "lyrics.ovh" } : null;
+  } catch {
+    return null;
+  }
+}
+
+const found = (r: LyricsResult | null) => !!(r && (r.instrumental || r.syncedLyrics?.length || r.plainLyrics));
+
+// One lookup per song, shared by the lyrics view and the lookup that runs once a song starts.
+const cache = new Map<string, Promise<LyricsResult | null>>();
+
+export function fetchLyrics(track: Track): Promise<LyricsResult | null> {
+  const key = `${track.id}|${track.title}|${track.artist}`;
+  let p = cache.get(key);
+  if (!p) {
+    // One source at a time: lrc.red (word-synced), then LRCLIB, then lyrics.ovh.
+    p = (async () => {
+      for (const source of [fetchLrcRed, fetchLrclib, fetchLyricsOvh]) {
+        const r = await source(track).catch(() => null);
+        if (found(r)) return r;
+      }
+      return null;
+    })();
+    // A failed lookup can be tried again later.
+    p.then((r) => { if (!r) cache.delete(key); }, () => cache.delete(key));
+    cache.set(key, p);
+    if (cache.size > 200) cache.delete(cache.keys().next().value!);
+  }
+  return p;
 }

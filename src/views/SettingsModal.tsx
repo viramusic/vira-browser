@@ -31,7 +31,7 @@ const GROUPS: Array<{ label: string; items: Array<{ id: SectionId; label: string
   {
     label: "Player",
     items: [
-      { id: "playback", label: "Playback", hint: "How songs play and what comes next.", icon: Play, find: "autoplay similar smart queue double click" },
+      { id: "playback", label: "Playback", hint: "How songs play and what comes next.", icon: Play, find: "autoplay similar smart queue double click crossfade fade" },
       { id: "shortcuts", label: "Shortcuts", hint: "Click a shortcut, then press the new keys.", icon: Keyboard, find: "keyboard keys hotkeys volume step held" },
     ],
   },
@@ -351,6 +351,20 @@ export default function SettingsModal(props: Props) {
                   onChange={(audioQuality) => onUpdateConfig({ audioQuality })}
                 />
               </Row>
+              <Row label="Crossfade" hint="Blend the end of each song into the next.">
+                <Segmented
+                  label="Crossfade"
+                  value={String(config.crossfade || 0)}
+                  options={[
+                    { id: "0", label: "Off" },
+                    { id: "3", label: "3s" },
+                    { id: "6", label: "6s" },
+                    { id: "9", label: "9s" },
+                    { id: "12", label: "12s" },
+                  ]}
+                  onChange={(v) => onUpdateConfig({ crossfade: Number(v) })}
+                />
+              </Row>
             </Card>
           )}
 
@@ -451,10 +465,23 @@ export default function SettingsModal(props: Props) {
               <ViraMark size={46} />
               <div className="wide mt-3 text-[22px] font-bold tracking-[-0.03em]">Vira</div>
               <UpdateCheck />
+              <div className="mt-auto text-[12px] text-muted">
+                Lyrics by{" "}
+                <a href="https://lrc.red" target="_blank" rel="noreferrer" onClick={openCredit} className="underline underline-offset-2 hover:text-primary">lrc.red</a>
+                {" "}and{" "}
+                <a href="https://lrclib.net" target="_blank" rel="noreferrer" onClick={openCredit} className="underline underline-offset-2 hover:text-primary">LRCLIB</a>
+              </div>
             </div>
           )}
         </div>
       </div>
     </Backdrop>
   );
+}
+
+/** In the desktop app a link has to be handed to the browser; on the web it just opens. */
+function openCredit(e: React.MouseEvent<HTMLAnchorElement>) {
+  if (!isTauri()) return;
+  e.preventDefault();
+  void import("@tauri-apps/api/core").then(({ invoke }) => invoke("open_credit_link", { url: e.currentTarget.getAttribute("href") }));
 }

@@ -79,6 +79,8 @@ export interface AppConfig {
   volumeHold: boolean; // keep changing while the key is held
   audioQuality: AudioQuality;
   layout: LayoutId;
+  /** Seconds that one song fades into the next. 0 is off. */
+  crossfade: number;
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -104,5 +106,6 @@ export const DEFAULT_CONFIG: AppConfig = {
   volumeStep: 0.05,
   volumeHold: true,
   audioQuality: "auto",
+  crossfade: 0,
   layout: "classic",
 };

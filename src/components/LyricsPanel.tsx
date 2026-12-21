@@ -12,6 +12,8 @@ import { useLayout } from "@/lib/layout";
 interface Props {
   track: Track | null;
   isPlaying: boolean;
+  /** False until the song has started playing. */
+  started?: boolean;
   onSeek: (time: number) => void;
   onClose: () => void;
 }
@@ -22,7 +24,7 @@ type LoadState =
   | { status: "error"; message: string }
   | { status: "ready"; data: LyricsResult | null };
 
-export default function LyricsPanel({ track, isPlaying, onSeek, onClose }: Props) {
+export default function LyricsPanel({ track, isPlaying, started = true, onSeek, onClose }: Props) {
   const layout = useLayout();
   // Classic draws light text on a dark backdrop; the other layouts follow the theme.
   const dark = layout === "classic";
@@ -34,8 +36,10 @@ export default function LyricsPanel({ track, isPlaying, onSeek, onClose }: Props
       setState({ status: "idle" });
       return;
     }
-    let cancelled = false;
     setState({ status: "loading" });
+    // The song gets the connection first; lyrics are looked up once it's playing.
+    if (!started) return;
+    let cancelled = false;
     fetchLyrics(track)
       .then((data) => {
         if (!cancelled) setState({ status: "ready", data });
@@ -46,7 +50,7 @@ export default function LyricsPanel({ track, isPlaying, onSeek, onClose }: Props
     return () => {
       cancelled = true;
     };
-  }, [track?.id, track?.title, track?.artist, track?.album, track?.duration]);
+  }, [track?.id, track?.title, track?.artist, track?.album, track?.duration, started]);
 
   const synced = state.status === "ready" ? state.data?.syncedLyrics ?? null : null;
   const plain = state.status === "ready" ? state.data?.plainLyrics ?? null : null;
@@ -168,7 +172,7 @@ export default function LyricsPanel({ track, isPlaying, onSeek, onClose }: Props
             )}
 
             {track && state.status === "error" && (
-              <EmptyLyrics message="Couldn't load lyrics right now." sub="Check your connection and try again." dark={dark} big={big} />
+              <EmptyLyrics message="Couldn't find lyrics" sub="Try a different song." dark={dark} big={big} />
             )}
 
             {track && state.status === "ready" && instrumental && (
@@ -184,9 +188,6 @@ export default function LyricsPanel({ track, isPlaying, onSeek, onClose }: Props
             {track && state.status === "ready" && !instrumental && synced && synced.length > 0 && (
               <div>
                 <SyncedLyrics key={track.id} lines={synced} isPlaying={isPlaying} scrollRef={scrollRef} onSeek={onSeek} />
-                {state.data?.source === "lrc.red" && (
-                  <p className="text-[11px] text-muted/70 text-center pb-8 -mt-16 relative z-10">Lyrics from <a href="https://lrc.red" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-primary">lrc.red</a></p>
-                )}
               </div>
             )}
 
@@ -215,7 +216,7 @@ export default function LyricsPanel({ track, isPlaying, onSeek, onClose }: Props
             )}
 
             {track && state.status === "ready" && !instrumental && (!synced || synced.length === 0) && !plain && (
-              <EmptyLyrics message="No lyrics found for this track." sub="lrc.red and LRCLIB don't have lyrics for this song yet." dark={dark} big={big} />
+              <EmptyLyrics message="Couldn't find lyrics" sub="Try a different song." dark={dark} big={big} />
             )}
           </div>
         </div>

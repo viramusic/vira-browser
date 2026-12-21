@@ -37,6 +37,7 @@ import {
   setDiscordRpc,
   setMiniPlayer,
 } from "@/lib/tauri";
+import { fetchLyrics } from "@/lib/lyrics";
 import { DEFAULT_CONFIG, type AppConfig, type Track, type Route, type WaveConfig } from "@/types";
 import { API_ORIGIN, mediaUrl, clamp, trackCover, uid } from "@/lib/utils";
 import { clearSession, getSessionUser, type AuthUser } from "@/lib/auth";
@@ -216,6 +217,8 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
   const startAtRef = useRef<{ id: string; at: number } | null>(null);
 
   // Music video of the current song: its id once found, and its streams while it's being watched.
+  /** The song whose audio has actually started. Lyrics and the video lookup wait for it. */
+  const [startedTrackId, setStartedTrackId] = useState<string | null>(null);
   const [videoMatch, setVideoMatch] = useState<{ trackId: string; videoId: string } | null>(null);
   const [videoStreams, setVideoStreams] = useState<(VideoStreams & { trackId: string }) | null>(null);
   const [videoLoading, setVideoLoading] = useState(false);
@@ -465,46 +468,131 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
     void enqueueSimilarTracks(cur, false);
   }, [config.wave.smartQueue, config.wave.autoplaySimilar, currentIndex, enqueueSimilarTracks, queue, repeat]);
 
-  // Audio element management (single active audio element)
-  useEffect(() => {
-    const audio = new Audio();
-    audio.preload = "metadata";
-    audioRef.current = audio;
+  // Two audio elements: the active one is audioRef.current. During a crossfade the other one
+  // keeps playing the old song while it fades out, and the active one starts the next song.
+  const spareAudioRef = useRef<HTMLAudioElement | null>(null);
+  const fadeRef = useRef<{ old: HTMLAudioElement; timer: number } | null>(null);
 
-    const onTimeUpdate = () => {
-      if (audio.currentTime > 0) failedInARowRef.current = 0;
-      setCurrentTime(audio.currentTime);
+  const finishFade = useCallback(() => {
+    const fade = fadeRef.current;
+    if (!fade) return;
+    window.clearInterval(fade.timer);
+    fadeRef.current = null;
+    fade.old.pause();
+    delete fade.old.dataset.viraSrc;
+    delete fade.old.dataset.viraTrack;
+    fade.old.removeAttribute("src");
+    fade.old.load();
+    if (audioRef.current) audioRef.current.volume = clamp(configRef.current.volume, 0, 1);
+  }, []);
+
+  /** Whether a song follows the current one, by the same rules advanceNextTrack uses. */
+  const hasNextTrack = () => {
+    const q = queueRef.current;
+    const next = currentIndexRef.current + 1;
+    if (next < q.length && (configRef.current.wave.autoplaySimilar || q[next].queueSource !== "recommended")) return true;
+    return repeatRef.current === "all" && q.length > 1;
+  };
+
+  const startCrossfadeRef = useRef((_seconds: number) => {});
+  startCrossfadeRef.current = (seconds: number) => {
+    const old = audioRef.current;
+    const next = spareAudioRef.current;
+    if (!old || !next || fadeRef.current) return;
+    // Swap roles: the old song keeps playing on its element, the next one loads on the other.
+    audioRef.current = next;
+    spareAudioRef.current = old;
+    delete next.dataset.viraSrc;
+    delete next.dataset.viraTrack;
+    next.volume = 0;
+    const started = performance.now();
+    const timer = window.setInterval(() => {
+      const k = clamp((performance.now() - started) / (seconds * 1000), 0, 1);
+      const vol = clamp(configRef.current.volume, 0, 1);
+      // Equal-power curves keep the loudness steady through the blend.
+      old.volume = vol * Math.cos((k * Math.PI) / 2);
+      next.volume = vol * Math.sin((k * Math.PI) / 2);
+      if (k >= 1) finishFade();
+    }, 50);
+    fadeRef.current = { old, timer };
+    advanceNextTrackRef.current("manual");
+  };
+
+  // Audio element management
+  useEffect(() => {
+    const make = () => {
+      const el = new Audio();
+      el.preload = "metadata";
+      return el;
     };
-    const onMeta = () => {
-      if (Number.isFinite(audio.duration) && audio.duration > 0) setDuration(audio.duration);
-    };
-    const onEnd = () => {
-      setCurrentTime(0);
-      advanceNextTrackRef.current("ended");
-    };
-    const onError = () => {
-      if (isPlayingRef.current) audioErrorHandlerRef.current();
-    };
-    audio.addEventListener("timeupdate", onTimeUpdate);
-    audio.addEventListener("loadedmetadata", onMeta);
-    audio.addEventListener("durationchange", onMeta);
-    audio.addEventListener("ended", onEnd);
-    audio.addEventListener("error", onError);
+    const elements = [make(), make()];
+    audioRef.current = elements[0];
+    spareAudioRef.current = elements[1];
+
+    const detach = elements.map((audio) => {
+      // Only the active element drives the player; the fading one just plays out.
+      const active = () => audio === audioRef.current;
+      const onTimeUpdate = () => {
+        if (!active()) return;
+        if (audio.currentTime > 0) failedInARowRef.current = 0;
+        setCurrentTime(audio.currentTime);
+        const fade = configRef.current.crossfade || 0;
+        const d = audio.duration;
+        const left = d - audio.currentTime;
+        if (
+          fade > 0 && !fadeRef.current && isPlayingRef.current && !activeVideoRef.current &&
+          repeatRef.current !== "one" && Number.isFinite(d) && d > fade + 5 && left <= fade && left > 0.5 && hasNextTrack()
+        ) startCrossfadeRef.current(left);
+      };
+      const onMeta = () => {
+        if (!active()) return;
+        if (Number.isFinite(audio.duration) && audio.duration > 0) setDuration(audio.duration);
+      };
+      const onPlaying = () => {
+        if (active() && audio.dataset.viraTrack) setStartedTrackId(audio.dataset.viraTrack);
+      };
+      const onEnd = () => {
+        if (!active()) return;
+        setCurrentTime(0);
+        advanceNextTrackRef.current("ended");
+      };
+      const onError = () => {
+        if (active() && isPlayingRef.current) audioErrorHandlerRef.current();
+      };
+      audio.addEventListener("timeupdate", onTimeUpdate);
+      audio.addEventListener("loadedmetadata", onMeta);
+      audio.addEventListener("durationchange", onMeta);
+      audio.addEventListener("ended", onEnd);
+      audio.addEventListener("error", onError);
+      audio.addEventListener("playing", onPlaying);
+      return () => {
+        audio.removeEventListener("playing", onPlaying);
+        audio.pause();
+        audio.removeEventListener("timeupdate", onTimeUpdate);
+        audio.removeEventListener("loadedmetadata", onMeta);
+        audio.removeEventListener("durationchange", onMeta);
+        audio.removeEventListener("ended", onEnd);
+        audio.removeEventListener("error", onError);
+      };
+    });
     return () => {
-      audio.pause();
-      audio.removeEventListener("timeupdate", onTimeUpdate);
-      audio.removeEventListener("loadedmetadata", onMeta);
-      audio.removeEventListener("durationchange", onMeta);
-      audio.removeEventListener("ended", onEnd);
-      audio.removeEventListener("error", onError);
+      if (fadeRef.current) window.clearInterval(fadeRef.current.timer);
+      fadeRef.current = null;
+      detach.forEach((off) => off());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Pausing during a crossfade cuts the old song instead of leaving it fading on its own.
+  useEffect(() => {
+    if (!isPlaying) finishFade();
+  }, [isPlaying, finishFade]);
+
   // Sync audio source/volume
   useEffect(() => {
     const audio = audioRef.current;
-    if (!audio) return;
+    // During a crossfade the fade sets the volumes itself.
+    if (!audio || fadeRef.current) return;
     audio.volume = clamp(config.volume, 0, 1);
   }, [config.volume]);
 
@@ -590,26 +678,32 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
     }
   }, [currentIndex, queue, isPlaying, activeVideo]);
 
-  // See if the song has a music video, once it's clear the user isn't just skipping through.
-  const hasSource = !!currentTrack?.source;
+  // In order: the song plays first, then its lyrics are looked up, then its music video,
+  // so nothing slows down the start of the song.
+  const songStarted = !!currentTrack && startedTrackId === currentTrack.id;
   useEffect(() => {
     setVideoStreams(null);
     setVideoLoading(false);
     const track = queueRef.current[currentIndexRef.current];
-    if (!track || !hasSource || !(track.provider || track.sourceUrl) || /^local[_-]/.test(track.id)) return;
+    if (!track || !songStarted || /^local[_-]/.test(track.id)) return;
     let cancelled = false;
+    // A short wait first, so skipping through songs doesn't look anything up.
     const id = window.setTimeout(() => {
-      findVideo(track)
-        .then((videoId) => {
-          if (!cancelled && videoId) setVideoMatch({ trackId: track.id, videoId });
+      void fetchLyrics(track)
+        .catch(() => null)
+        .then(() => {
+          if (cancelled || !(track.provider || track.sourceUrl)) return;
+          return findVideo(track).then((videoId) => {
+            if (!cancelled && videoId) setVideoMatch({ trackId: track.id, videoId });
+          });
         })
         .catch(() => {});
-    }, 1200);
+    }, 800);
     return () => {
       cancelled = true;
       window.clearTimeout(id);
     };
-  }, [currentTrack?.id, hasSource]);
+  }, [currentTrack?.id, songStarted]);
 
   const toggleVideo = async () => {
     if (activeVideo) return setVideoStreams(null);
@@ -1341,7 +1435,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
               />
             )}
             {showLyrics && (
-              <LyricsPanel track={currentTrack} isPlaying={isPlaying} onSeek={seek} onClose={() => setShowLyrics(false)} />
+              <LyricsPanel track={currentTrack} isPlaying={isPlaying} started={songStarted || !isPlaying} onSeek={seek} onClose={() => setShowLyrics(false)} />
             )}
     </>
   );

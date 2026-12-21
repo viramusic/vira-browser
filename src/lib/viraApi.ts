@@ -5,7 +5,7 @@ import { getSession } from "@/lib/auth";
 
 const API_BASE = API_ORIGIN;
 
-async function authHeaders(): Promise<Record<string, string>> {
+export async function authHeaders(): Promise<Record<string, string>> {
   const session = await getSession();
   const token = session?.token;
   return token ? { Authorization: `Bearer ${token}` } : {};
