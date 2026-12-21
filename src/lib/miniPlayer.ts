@@ -7,6 +7,7 @@ export type MiniState = {
   liked: boolean;
   currentTime: number;
   duration: number;
+  volume: number; // 0 to 1
   opacity: number;
   theme: ThemeMode;
   accent: AccentId;
@@ -15,7 +16,8 @@ export type MiniState = {
 export type MiniCommand =
   | { type: "hello" } // the mini player opened and needs the current state
   | { type: "toggle" | "next" | "prev" | "like" | "close" }
-  | { type: "seek"; time: number };
+  | { type: "seek"; time: number }
+  | { type: "volume"; volume: number };
 
 type Message = { to: "mini"; state: MiniState } | { to: "main"; command: MiniCommand };
 

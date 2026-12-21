@@ -993,6 +993,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
     liked: !!(currentTrack && likedMap[currentTrack.id]),
     currentTime: getTime(),
     duration: duration || currentTrack?.duration || 0,
+    volume: config.volume,
     opacity: config.overlays.opacity,
     theme: config.theme,
     accent: config.accent,
@@ -1006,6 +1007,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
     if (c.type === "next") nextTrack();
     if (c.type === "prev") prevTrack();
     if (c.type === "seek") seek(c.time);
+    if (c.type === "volume") updateConfig({ volume: Math.round(clamp(c.volume, 0, 1) * 100) / 100 });
     if (c.type === "like" && currentTrack) toggleLike(currentTrack);
     if (c.type === "close") updateConfig({ overlays: { ...config.overlays, miniPlayer: false } });
   };
@@ -1029,7 +1031,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
       sent = getTime();
       send();
     });
-  }, [miniOn, currentTrack, isPlaying, likedMap, duration, config.overlays.opacity, config.theme, config.accent]);
+  }, [miniOn, currentTrack, isPlaying, likedMap, duration, config.volume, config.overlays.opacity, config.theme, config.accent]);
 
   type LocalMusicEntry = { id: string; title: string; artist: string; album: string; duration: number; cover?: string | null; sourcePath: string; fileName: string };
 

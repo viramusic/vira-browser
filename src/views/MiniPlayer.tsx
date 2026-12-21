@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Heart, Maximize2, Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
+import { Heart, Maximize2, Pause, Play, SkipBack, SkipForward, Volume1, Volume2, VolumeX, X } from "lucide-react";
 import TrackArt from "@/components/TrackArt";
 import { connectMini, type MiniCommand, type MiniState } from "@/lib/miniPlayer";
 import { showMainWindow } from "@/lib/tauri";
@@ -11,6 +11,7 @@ export default function MiniPlayer() {
   const [state, setState] = useState<MiniState | null>(null);
   const link = useRef<ReturnType<typeof connectMini> | null>(null);
   const send = (c: MiniCommand) => link.current?.send(c);
+  const unmuted = useRef(0.7); // what the speaker button brings the volume back to
 
   useEffect(() => {
     for (const el of [document.documentElement, document.body]) el.style.background = "transparent";
@@ -28,6 +29,9 @@ export default function MiniPlayer() {
   const track = state?.track ?? null;
   const duration = state?.duration ?? 0;
   const time = Math.min(state?.currentTime ?? 0, duration);
+  const volume = state?.volume ?? 1;
+  if (volume > 0) unmuted.current = volume;
+  const VolumeIcon = volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
   const button = "shrink-0 inline-flex items-center justify-center rounded-lg text-primary hover:bg-hover transition-colors disabled:opacity-40 disabled:pointer-events-none";
   // The window moves when dragged by an element with this attribute, so text and art let the mouse through.
   return (
@@ -59,6 +63,30 @@ export default function MiniPlayer() {
             >
               <Heart size={14} fill={state?.liked ? "currentColor" : "none"} />
             </button>
+            <button
+              aria-label={volume === 0 ? "Unmute" : "Mute"}
+              title={volume === 0 ? "Unmute" : "Mute"}
+              disabled={!state}
+              onClick={() => send({ type: "volume", volume: volume === 0 ? unmuted.current : 0 })}
+              className={cn(button, "w-7 h-7 ml-1")}
+            >
+              <VolumeIcon size={14} />
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={volume}
+              disabled={!state}
+              onChange={(e) => send({ type: "volume", volume: Number(e.target.value) })}
+              onWheel={(e) => send({ type: "volume", volume: Math.min(1, Math.max(0, Math.round((volume + (e.deltaY < 0 ? 0.05 : -0.05)) * 100) / 100)) })}
+              aria-label="Volume"
+              aria-valuetext={`${Math.round(volume * 100)}%`}
+              title={`Volume ${Math.round(volume * 100)}%`}
+              className="min-w-0 flex-1 max-w-[72px] mr-1"
+              style={{ ["--range-pct" as string]: `${volume * 100}%`, height: 12, margin: 0 }}
+            />
           </div>
         </div>
         <div className="self-start pt-2 flex flex-col">
