@@ -26,6 +26,7 @@ import ArtistLink from "@/components/ArtistLink";
 import { openTrackMenu } from "@/components/TrackMenu";
 import { useTime } from "@/lib/clock";
 import TrackArt from "@/components/TrackArt";
+import WindowControls from "@/components/WindowControls";
 import { useMemo, useState } from "react";
 import type { Track } from "@/types";
 import { clamp, cn, formatTime } from "@/lib/utils";
@@ -68,7 +69,7 @@ interface Props {
   onReorderQueue: (from: number, to: number) => void;
   onPromoteRecommended: (index: number) => void;
   /** "float" draws it as a rounded bar hovering over the page. */
-  variant?: "bar" | "float";
+  variant?: "bar" | "float" | "lcd";
 }
 
 /** On its own, so that only this redraws as the song plays. */
@@ -91,6 +92,31 @@ function Progress({ duration, onSeek }: { duration: number; onSeek: (time: numbe
       />
       <span className="text-[11px] tabular-nums text-muted w-9">{formatTime(duration)}</span>
     </div>
+  );
+}
+
+/** Thin progress line along the bottom of the Studio "LCD"; times show on hover. */
+function LcdProgress({ duration, onSeek }: { duration: number; onSeek: (time: number) => void }) {
+  const time = useTime();
+  const pct = duration > 0 ? clamp((time / duration) * 100, 0, 100) : 0;
+  return (
+    <>
+      <span className="absolute left-2 top-1 text-[10px] tabular-nums text-muted opacity-0 group-hover/lcd:opacity-100 transition-opacity">{formatTime(time)}</span>
+      <span className="absolute right-2 top-1 text-[10px] tabular-nums text-muted opacity-0 group-hover/lcd:opacity-100 transition-opacity">-{formatTime(Math.max(0, duration - time))}</span>
+      <div className="absolute inset-x-0 bottom-0 h-[3px] bg-[color:var(--border-subtle)]">
+        <div className="h-full bg-accent rounded-r-full" style={{ width: `${pct}%` }} />
+      </div>
+      <input
+        type="range"
+        min={0}
+        max={duration || 1}
+        step={0.25}
+        value={Math.min(time, duration || 1)}
+        onChange={(e) => onSeek(Number(e.target.value))}
+        aria-label="Seek"
+        className="lcd-seek absolute inset-x-0 bottom-0 h-[6px] w-full opacity-0 cursor-pointer"
+      />
+    </>
   );
 }
 
@@ -210,7 +236,214 @@ export default function PlayerBar({
     );
   };
 
+  const queuePanel = (pos: string) =>
+    showQueue && (
+<div className={cn("pop absolute right-0 w-[400px]  max-h-[520px] overflow-hidden animate-scale-in z-30", pos)}>
+          <div className="px-4 py-3 border-b border-subtle flex items-center justify-between gap-3">
+            <div>
+              <div className="text-sm font-semibold text-primary">Queue</div>
+              <div className="text-[11px] text-muted mt-0.5">
+                {queue.length} tracks{upcoming.length > 0 ? ` · ${upcoming.length} up next` : ""}
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={onToggleAutoplay}
+                className={cn(
+                  "px-2.5 py-1.5 rounded-md text-[10px] font-medium border transition-colors",
+                  autoplay ? "text-accent border-transparent bg-accent-soft" : "text-muted border-subtle hover:text-primary"
+                )}
+                title="Toggle autoplay"
+              >
+                Autoplay
+              </button>
+              <button
+                onClick={onToggleSmartQueue}
+                className={cn(
+                  "px-2.5 py-1.5 rounded-md text-[10px] font-medium border transition-colors inline-flex items-center gap-1",
+                  smartQueue ? "text-accent border-transparent bg-accent-soft" : "text-muted border-subtle hover:text-primary"
+                )}
+                title="Toggle Smart Queue"
+              >
+                <Sparkles size={11} /> Smart
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-y-auto max-h-[430px] p-2 space-y-3">
+            {track && (
+              <div>
+                <div className="px-2 pb-1.5 text-[12px] text-muted font-medium">Currently playing</div>
+                <div className="flex items-center gap-3 px-2 py-2 rounded-lg bg-accent-soft">
+                  <TrackArt cover={track.cover} className="w-10 h-10 rounded-md flex-shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[12px] text-accent font-medium truncate">{track.title}</div>
+                    <div className="text-[11px] text-muted truncate"><ArtistLink photo name={track.artist} /></div>
+                  </div>
+                  <span className="text-[11px] text-muted tabular-nums">{formatTime(effectiveDuration)}</span>
+                </div>
+              </div>
+            )}
+
+            <div>
+              <div className="px-2 pb-1.5 flex items-center justify-between gap-2">
+                <div className="text-[12px] text-muted font-medium">Up next</div>
+                <div className="text-[10px] text-muted">{manualUpcoming.length}</div>
+              </div>
+              {manualUpcoming.length === 0 ? (
+                <div className="px-3 py-4 text-center text-[12px] text-muted rounded-lg bg-surface">
+                  No manually queued songs.
+                </div>
+              ) : (
+                <div className="space-y-0.5">
+                  {manualUpcoming.map(({ track: t, index }) => renderQueueRow(t, index, { draggable: true, recommended: false }))}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <div className="px-2 pb-1.5 flex items-center justify-between gap-2">
+                <div className="text-[12px] text-muted font-medium flex items-center gap-1.5">
+                  <Sparkles size={11} className="text-accent" /> Recommended next
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={onRefreshRecommendations}
+                    className="p-1.5 rounded text-muted hover:text-primary hover:bg-hover"
+                    title="Refresh recommendations"
+                    aria-label="Refresh recommendations"
+                  >
+                    <RefreshCw size={13} />
+                  </button>
+                  <button
+                    onClick={onClearRecommendations}
+                    className="p-1.5 rounded text-muted hover:text-danger hover:bg-hover"
+                    title="Clear recommendations"
+                    aria-label="Clear recommendations"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              </div>
+              {recommendedUpcoming.length === 0 ? (
+                <div className="px-3 py-4 text-center text-[12px] text-muted rounded-lg bg-surface">
+                  {smartQueue ? "Smart Queue will add similar songs when needed." : "Smart Queue is off."}
+                </div>
+              ) : (
+                <div className="space-y-0.5">
+                  {recommendedUpcoming.map(({ track: t, index }) => renderQueueRow(t, index, { draggable: true, recommended: true }))}
+                </div>
+              )}
+            </div>
+
+            {queue.length === 0 && (
+              <div className="px-3 py-8 text-center text-sm text-muted">Queue is empty.</div>
+            )}
+          </div>
+        </div>
+    );
+
   const float = variant === "float";
+  if (variant === "lcd") {
+    const iconBtn = (label: string, on: boolean, click: () => void, icon: React.ReactNode) => (
+      <button
+        aria-label={label}
+        title={label}
+        aria-pressed={on}
+        onClick={click}
+        className={cn("p-1.5 rounded-md transition-colors", on ? "text-accent" : "text-muted hover:text-primary")}
+      >
+        {icon}
+      </button>
+    );
+    return (
+      <header data-tauri-drag-region className="shrink-0 h-[62px] flex items-center gap-4 px-4 border-b border-subtle relative z-20">
+        {/* A soft glow from the current cover, so the bar takes on the song's colours. */}
+        {track && (
+          <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none">
+            <TrackArt cover={track.cover} className="absolute left-1/2 top-1/2 w-[70%] h-[400%] -translate-x-1/2 -translate-y-1/2 blur-3xl opacity-[0.22] saturate-150" />
+          </div>
+        )}
+        {/* Left: transport */}
+        <div className="relative flex items-center gap-1 w-[220px] shrink-0">
+          {iconBtn("Shuffle", shuffle, onToggleShuffle, <Shuffle size={15} />)}
+          <button aria-label="Previous" onClick={onPrev} className="p-1.5 text-primary/80 hover:text-primary">
+            <SkipBack size={20} fill="currentColor" />
+          </button>
+          <button aria-label={isPlaying ? "Pause" : "Play"} onClick={onTogglePlay} className="p-1.5 text-primary hover:scale-105 transition-transform">
+            {isPlaying ? <Pause size={26} fill="currentColor" strokeWidth={0} /> : <Play size={26} fill="currentColor" strokeWidth={0} />}
+          </button>
+          <button aria-label="Next" onClick={onNext} className="p-1.5 text-primary/80 hover:text-primary">
+            <SkipForward size={20} fill="currentColor" />
+          </button>
+          {iconBtn("Repeat", repeat !== "off", onToggleRepeat, repeat === "one" ? <Repeat1 size={15} /> : <Repeat size={15} />)}
+        </div>
+
+        {/* Center: the "LCD" now playing panel */}
+        <div className="relative flex-1 min-w-0 flex justify-center">
+          <div
+            onContextMenu={track ? (e) => openTrackMenu(e, track) : undefined}
+            className="relative w-full max-w-[560px] h-[46px] rounded-xl backdrop-blur-xl border border-subtle shadow-[0_4px_16px_rgba(0,0,0,0.08)] flex items-stretch overflow-hidden"
+            style={{ background: "color-mix(in srgb, var(--bg-surface) 80%, transparent)" }}
+          >
+            <button aria-label="Open lyrics and song info" onClick={onToggleLyrics} className="w-[46px] h-[46px] shrink-0 bg-elevated rounded-l-xl overflow-hidden">
+              {track ? (
+                <TrackArt cover={track.cover} className="w-full h-full" />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-muted"><ListMusic size={16} /></div>
+              )}
+            </button>
+            <div onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button,input,[role=link]")) onToggleLyrics(); }} className="flex-1 min-w-0 flex flex-col justify-center px-3 relative group/lcd cursor-pointer">
+              <div className="text-[12px] font-medium text-primary truncate text-center leading-tight">{track?.title ?? "Vira"}</div>
+              <div className="text-[11px] text-muted truncate text-center leading-tight">
+                {track ? <ArtistLink name={track.artist} /> : "Pick a song to start listening"}
+              </div>
+              {track && <LcdProgress duration={effectiveDuration} onSeek={onSeek} />}
+            </div>
+            {track && (
+              <button
+                aria-label={liked ? "Unlike" : "Like"}
+                onClick={onToggleLike}
+                className={cn("px-2.5 shrink-0 transition-colors", liked ? "text-accent" : "text-muted hover:text-primary")}
+              >
+                <Heart size={14} fill={liked ? "currentColor" : "none"} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Right: extras + volume */}
+        <div className="relative flex items-center justify-end gap-1 w-[280px] shrink-0">
+          {video !== "none" &&
+            iconBtn(
+              video === "on" ? "Switch to audio" : "Switch to music video",
+              video === "on",
+              video === "loading" ? () => {} : onToggleVideo,
+              video === "loading" ? <Loader2 size={16} className="animate-spin" /> : <Clapperboard size={16} />,
+            )}
+          {iconBtn("Mini player", miniPlayer, onToggleMiniPlayer, <PictureInPicture2 size={16} />)}
+          {iconBtn("Lyrics", showLyrics, onToggleLyrics, <Mic2 size={16} />)}
+          {iconBtn("Queue", showQueue, onToggleQueue, <ListMusic size={16} />)}
+          <div className="flex items-center gap-2 w-28 ml-1">
+            <VolumeIcon size={15} className="text-muted flex-shrink-0" />
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={volume}
+              onChange={(e) => onVolumeChange(Number(e.target.value))}
+              className="w-full"
+              style={{ ["--range-pct" as string]: `${volumePct}%` }}
+              aria-label="Volume"
+            />
+          </div>
+        </div>
+        <WindowControls />
+        {queuePanel("top-[58px] right-3")}
+      </header>
+    );
+  }
 
   return (
     <footer
@@ -241,7 +474,7 @@ export default function PlayerBar({
             {track?.title ?? "Nothing playing"}
           </div>
           <div className="text-[12px] text-muted truncate mt-0.5">
-            {track ? <ArtistLink name={track.artist} /> : "Pick a track to start listening"}
+            {track ? <ArtistLink photo name={track.artist} /> : "Pick a track to start listening"}
           </div>
         </div>
         {track && (
@@ -375,112 +608,7 @@ export default function PlayerBar({
         </div>
       </div>
 
-      {/* Queue panel */}
-      {showQueue && (
-        <div className="pop absolute right-0 bottom-[84px] w-[400px] max-h-[520px] overflow-hidden animate-scale-in z-30">
-          <div className="px-4 py-3 border-b border-subtle flex items-center justify-between gap-3">
-            <div>
-              <div className="text-sm font-semibold text-primary">Queue</div>
-              <div className="text-[11px] text-muted mt-0.5">
-                {queue.length} tracks{upcoming.length > 0 ? ` · ${upcoming.length} up next` : ""}
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={onToggleAutoplay}
-                className={cn(
-                  "px-2.5 py-1.5 rounded-md text-[10px] font-medium border transition-colors",
-                  autoplay ? "text-accent border-transparent bg-accent-soft" : "text-muted border-subtle hover:text-primary"
-                )}
-                title="Toggle autoplay"
-              >
-                Autoplay
-              </button>
-              <button
-                onClick={onToggleSmartQueue}
-                className={cn(
-                  "px-2.5 py-1.5 rounded-md text-[10px] font-medium border transition-colors inline-flex items-center gap-1",
-                  smartQueue ? "text-accent border-transparent bg-accent-soft" : "text-muted border-subtle hover:text-primary"
-                )}
-                title="Toggle Smart Queue"
-              >
-                <Sparkles size={11} /> Smart
-              </button>
-            </div>
-          </div>
-
-          <div className="overflow-y-auto max-h-[430px] p-2 space-y-3">
-            {track && (
-              <div>
-                <div className="px-2 pb-1.5 text-[12px] text-muted font-medium">Currently playing</div>
-                <div className="flex items-center gap-3 px-2 py-2 rounded-lg bg-accent-soft">
-                  <TrackArt cover={track.cover} className="w-10 h-10 rounded-md flex-shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[12px] text-accent font-medium truncate">{track.title}</div>
-                    <div className="text-[11px] text-muted truncate"><ArtistLink name={track.artist} /></div>
-                  </div>
-                  <span className="text-[11px] text-muted tabular-nums">{formatTime(effectiveDuration)}</span>
-                </div>
-              </div>
-            )}
-
-            <div>
-              <div className="px-2 pb-1.5 flex items-center justify-between gap-2">
-                <div className="text-[12px] text-muted font-medium">Up next</div>
-                <div className="text-[10px] text-muted">{manualUpcoming.length}</div>
-              </div>
-              {manualUpcoming.length === 0 ? (
-                <div className="px-3 py-4 text-center text-[12px] text-muted rounded-lg bg-surface">
-                  No manually queued songs.
-                </div>
-              ) : (
-                <div className="space-y-0.5">
-                  {manualUpcoming.map(({ track: t, index }) => renderQueueRow(t, index, { draggable: true, recommended: false }))}
-                </div>
-              )}
-            </div>
-
-            <div>
-              <div className="px-2 pb-1.5 flex items-center justify-between gap-2">
-                <div className="text-[12px] text-muted font-medium flex items-center gap-1.5">
-                  <Sparkles size={11} className="text-accent" /> Recommended next
-                </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={onRefreshRecommendations}
-                    className="p-1.5 rounded text-muted hover:text-primary hover:bg-hover"
-                    title="Refresh recommendations"
-                    aria-label="Refresh recommendations"
-                  >
-                    <RefreshCw size={13} />
-                  </button>
-                  <button
-                    onClick={onClearRecommendations}
-                    className="p-1.5 rounded text-muted hover:text-danger hover:bg-hover"
-                    title="Clear recommendations"
-                    aria-label="Clear recommendations"
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                </div>
-              </div>
-              {recommendedUpcoming.length === 0 ? (
-                <div className="px-3 py-4 text-center text-[12px] text-muted rounded-lg bg-surface">
-                  {smartQueue ? "Smart Queue will add similar songs when needed." : "Smart Queue is off."}
-                </div>
-              ) : (
-                <div className="space-y-0.5">
-                  {recommendedUpcoming.map(({ track: t, index }) => renderQueueRow(t, index, { draggable: true, recommended: true }))}
-                </div>
-              )}
-            </div>
-
-            {queue.length === 0 && (
-              <div className="px-3 py-8 text-center text-sm text-muted">Queue is empty.</div>
-            )}
-          </div>
-        </div>
-      )}
+      {queuePanel("bottom-[84px]")}
       </div>
     </footer>
   );

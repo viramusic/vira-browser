@@ -1,3 +1,4 @@
+import ArtistAvatar from "@/components/ArtistAvatar";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, ChevronRight, Disc3, Play, X } from "lucide-react";
 import { ArtistContext } from "@/components/ArtistLink";
@@ -83,7 +84,7 @@ function Overview({ artist, push, retry }: { artist: Profile; push: (page: Page)
   return <>
     <div className="relative isolate overflow-hidden flex flex-wrap items-center gap-5 sm:gap-8 p-5 sm:p-9 bg-elevated">
       {artist.image && <img alt="" src={artist.image} className="absolute inset-0 w-full h-full object-cover blur-3xl opacity-25 -z-10"/>}
-      <TrackArt cover={artist.image} className="w-24 sm:w-44 aspect-square rounded-full shadow-lg"/>
+      <ArtistAvatar name={artist.name} image={artist.image} className="w-24 sm:w-44 text-3xl shadow-lg"/>
       <div className="flex-1 min-w-[160px]">
         <p className="text-xs font-semibold uppercase tracking-[0.18em]">Artist</p>
         <h1 className="text-3xl sm:text-5xl font-bold tracking-tight break-words mt-2">{artist.name}</h1>
@@ -106,7 +107,7 @@ function Overview({ artist, push, retry }: { artist: Profile; push: (page: Page)
       {!!artist.similar.length && <section><h2 className={heading + " mb-5"}>Similar artists</h2>
         <div className="flex gap-5 overflow-x-auto pb-4 snap-x">
           {artist.similar.map(a => <button key={a.id} className="group w-28 sm:w-36 shrink-0 snap-start" onClick={() => push({ id: a.id, name: a.name })}>
-            <TrackArt cover={a.image} className="w-full aspect-square rounded-full"/>
+            <ArtistAvatar name={a.name} image={a.image} className="w-full text-xl"/>
             <span className="block truncate text-sm mt-3 font-semibold group-hover:underline">{a.name}</span>
           </button>)}
         </div>
@@ -166,7 +167,7 @@ function Discography({ artist, release }: { artist: Profile; release?: Release }
   }, [cursor, artist, release, loading]);
   return <div className="p-4 sm:p-8">
     <div className="flex items-center gap-4 mb-6">
-      <TrackArt cover={release ? release.cover : artist.image} className="w-24 sm:w-36 aspect-square rounded-xl"/>
+      {release ? <TrackArt cover={release.cover} className="w-24 sm:w-36 aspect-square rounded-xl"/> : <ArtistAvatar name={artist.name} image={artist.image} className="w-24 sm:w-36 text-2xl"/>}
       <div className="min-w-0">
         <h2 className="font-bold text-2xl sm:text-3xl break-words">{release?.title || "All songs"}</h2>
         <p className="text-sm text-muted mt-1">{artist.name} · {tracks.length} songs</p>

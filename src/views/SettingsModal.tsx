@@ -369,8 +369,8 @@ export default function SettingsModal(props: Props) {
                       { id: "studio", label: "Studio" },
                     ]}
                     onChange={(layout, e) => {
-                      // Studio is made for amber; the others for the cool accents.
-                      const accent = layout === "studio" ? "amber" : config.accent === "amber" ? "ice" : config.accent;
+                      // Studio is made for red; the others keep what you picked.
+                      const accent = layout === "studio" ? "red" : config.accent === "red" && config.layout === "studio" ? "ice" : config.accent;
                       onUpdateConfig({ layout, accent }, centerOf(e));
                     }}
                   />

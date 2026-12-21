@@ -1,3 +1,4 @@
+import ArtistAvatar from "@/components/ArtistAvatar";
 import { useContext } from "react";
 import ArtistLink, { ArtistContext } from "@/components/ArtistLink";
 import { Camera, Clock, Eye, EyeOff, GripVertical, Headphones, ListMusic, Mic, Music, Pencil, X } from "lucide-react";
@@ -43,10 +44,10 @@ function Empty({ icon: Icon, title, hint, children }: { icon: typeof Clock; titl
   );
 }
 
-function Line({ cover, title, sub, onClick, track }: { cover: string; title: string; sub: React.ReactNode; onClick?: () => void; track?: Track }) {
+function Line({ cover, title, sub, onClick, track, artist }: { artist?: boolean; cover: string; title: string; sub: React.ReactNode; onClick?: () => void; track?: Track }) {
   const body = (
     <>
-      <PlaylistArt cover={cover} className="w-10 h-10 rounded-lg shrink-0" />
+      {artist ? <ArtistAvatar name={title} className="w-10 h-10 text-sm" /> : <PlaylistArt cover={cover} className="w-10 h-10 rounded-lg shrink-0" />}
       <span className="min-w-0">
         <span className="block text-[13px] font-medium truncate">{title}</span>
         <span className="block text-[12px] text-muted truncate">{sub}</span>
@@ -105,7 +106,7 @@ export default function ProfileModal({ profile, plays, pinnedPlaylists, nowPlayi
         );
       case "topArtists":
         return plays.topArtists.length ? (
-          plays.topArtists.map((a) => <Line key={a.name} cover={a.cover} title={a.name} sub={times(a.count)} onClick={() => openArtist(a.name)} />)
+          plays.topArtists.map((a) => <Line artist key={a.name} cover={a.cover} title={a.name} sub={times(a.count)} onClick={() => openArtist(a.name)} />)
         ) : (
           <Empty icon={Mic} title="No top artists yet" hint="The artists you play most will gather here" />
         );

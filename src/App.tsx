@@ -1,13 +1,12 @@
 import ArtistBrowser from "@/views/ArtistView";
 import { useMediaSession } from "@/lib/mediaSession";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
-import TopBar from "@/components/TopBar";
 import TitleBar from "@/components/TitleBar";
 import Sidebar from "@/components/Sidebar";
+import StudioSidebar from "@/components/StudioSidebar";
 import FloatNav from "@/components/FloatNav";
 import PlayerBar from "@/components/PlayerBar";
 import { LayoutContext, applyLayoutToDocument } from "@/lib/layout";
-import NowPlaying from "@/components/NowPlaying";
 import VideoPanel from "@/components/VideoPanel";
 import { MonitorSpeaker } from "lucide-react";
 import { Backdrop } from "@/components/Modal";
@@ -1369,10 +1368,12 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
         </MobileShell>
       ) : layout === "studio" ? (
         <div className="h-full w-full bg-app text-primary flex flex-col overflow-hidden">
-          <TopBar {...shellProps} />
           <div className="flex-1 min-h-0 flex">
-            <main className="flex-1 min-w-0 min-h-0 overflow-hidden bg-panel relative">{pages}</main>
-            <NowPlaying {...playerProps} />
+            <StudioSidebar {...shellProps} name={profile.displayName} />
+            <div className="flex-1 min-w-0 flex flex-col bg-panel">
+              <PlayerBar {...playerProps} variant="lcd" />
+              <main className="flex-1 min-h-0 overflow-hidden relative">{pages}</main>
+            </div>
           </div>
         </div>
       ) : layout === "float" ? (

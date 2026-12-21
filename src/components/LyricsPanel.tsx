@@ -5,7 +5,8 @@ import type { Track } from "@/types";
 import { fetchLyrics, type LyricsResult } from "@/lib/lyrics";
 import SyncedLyrics from "@/components/SyncedLyrics";
 import TrackArt from "@/components/TrackArt";
-import { cn, smallCover } from "@/lib/utils";
+import { clamp, cn, formatTime, smallCover } from "@/lib/utils";
+import { useTime } from "@/lib/clock";
 import { useLayout } from "@/lib/layout";
 
 interface Props {
@@ -70,7 +71,12 @@ export default function LyricsPanel({ track, isPlaying, onSeek, onClose }: Props
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.06),transparent_60%)]" />
         </div>
       )}
-      {layout === "studio" && <div className="absolute inset-0 bg-panel" />}
+      {layout === "studio" && (
+        <div className="absolute inset-0 bg-panel">
+          {track?.cover && <div className="absolute inset-0 opacity-50"><SoftCover url={smallCover(track.cover)} /></div>}
+          <div className="absolute inset-0" style={{ background: "linear-gradient(90deg, color-mix(in srgb, var(--bg-panel) 35%, transparent), color-mix(in srgb, var(--bg-panel) 85%, transparent) 60%)" }} />
+        </div>
+      )}
       {layout === "float" && (
         <div className="absolute inset-0 bg-app">
           <div
@@ -83,7 +89,7 @@ export default function LyricsPanel({ track, isPlaying, onSeek, onClose }: Props
         </div>
       )}
 
-      <div className="relative z-10 h-full flex flex-col">
+      <div className={cn("relative z-10 h-full flex", layout === "studio" ? "flex-row" : "flex-col")}>
         {/* Header */}
         {layout === "classic" && (
           <div className="flex items-center justify-between px-8 pt-6 pb-2 shrink-0">
@@ -111,23 +117,20 @@ export default function LyricsPanel({ track, isPlaying, onSeek, onClose }: Props
           </div>
         )}
         {layout === "studio" && (
-          <div className="flex items-start justify-between px-8 pt-6 pb-2 shrink-0">
-            <div className="min-w-0">
-              <p className="label">Lyrics</p>
-              <div className="mt-1 truncate">
-                {track ? (
-                  <>
-                    <span className="display text-[22px] text-primary">{track.title}</span>
-                    <span className="text-[13px] text-muted ml-2"><ArtistLink name={track.artist} /></span>
-                  </>
-                ) : (
-                  <span className="text-[13px] text-muted">No track playing</span>
-                )}
-              </div>
-            </div>
-            <button onClick={onClose} className="icon-btn" aria-label="Close lyrics">
+          <div className="relative w-[42%] max-w-[520px] shrink-0 flex flex-col items-center justify-center px-10 py-8">
+            <button onClick={onClose} className="icon-btn absolute left-5 top-5" aria-label="Close lyrics">
               <X size={16} />
             </button>
+            {track ? (
+              <div className="w-full max-w-[340px]">
+                <TrackArt cover={track.cover} className="w-full aspect-square rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.35)]" />
+                <div className="mt-6 text-[20px] font-bold tracking-[-0.02em] text-primary truncate">{track.title}</div>
+                <div className="text-[15px] text-muted truncate"><ArtistLink name={track.artist} /></div>
+                <StudioProgress duration={track.duration} onSeek={onSeek} />
+              </div>
+            ) : (
+              <span className="text-[13px] text-muted">No track playing</span>
+            )}
           </div>
         )}
         {layout === "float" && (
@@ -150,7 +153,7 @@ export default function LyricsPanel({ track, isPlaying, onSeek, onClose }: Props
         {/* Content */}
         <div
           ref={scrollRef}
-          className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-8 md:px-16 lg:px-24 py-10"
+          className="flex-1 min-h-0 min-w-0 overflow-y-auto no-scrollbar px-8 md:px-16 lg:px-24 py-10"
           style={{ maskImage: "linear-gradient(transparent, #000 10%, #000 82%, transparent)" }}
         >
           <div className={cn("mx-auto", layout === "classic" ? "max-w-[980px]" : "max-w-[760px]")}>
@@ -225,6 +228,31 @@ export default function LyricsPanel({ track, isPlaying, onSeek, onClose }: Props
  * The cover as a soft backdrop. Blurred once at a tiny size and stretched, because a CSS blur
  * this large is redone for every frame the lyrics move.
  */
+/** Seek bar under the cover in the Studio lyrics view. */
+function StudioProgress({ duration, onSeek }: { duration: number; onSeek: (time: number) => void }) {
+  const time = useTime();
+  const pct = duration > 0 ? clamp((time / duration) * 100, 0, 100) : 0;
+  return (
+    <div className="mt-5">
+      <input
+        type="range"
+        min={0}
+        max={duration || 1}
+        step={0.25}
+        value={Math.min(time, duration || 1)}
+        onChange={(e) => onSeek(Number(e.target.value))}
+        className="w-full"
+        style={{ ["--range-pct" as string]: `${pct}%` }}
+        aria-label="Seek"
+      />
+      <div className="mt-1 flex justify-between text-[11px] tabular-nums text-muted">
+        <span>{formatTime(time)}</span>
+        <span>-{formatTime(Math.max(0, duration - time))}</span>
+      </div>
+    </div>
+  );
+}
+
 function SoftCover({ url }: { url: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {

@@ -76,8 +76,8 @@ async function loadForYou(): Promise<Section[]> {
 function SectionTitle({ title }: { title: Title }) {
   if (useLayout() === "studio") {
     return (
-      <h2 className="display text-[32px] leading-tight text-primary truncate">
-        {title[0]} <i className="text-accent">{title[1]}</i>
+      <h2 className="display text-[22px] leading-tight text-primary truncate">
+        {title[0]} {title[1]}
       </h2>
     );
   }
@@ -113,7 +113,7 @@ function CoverRow({ title, tracks }: { title: Title; tracks: Track[] }) {
       >
         {tracks.map((t, i) => (
           <button key={`${t.id}-${i}`} onClick={() => play(t, "play")} onContextMenu={(e) => openTrackMenu(e, t)} className="group w-[176px] shrink-0 text-left rounded-lg">
-            <span className={cn("relative block aspect-square overflow-hidden bg-elevated", studio ? "rounded-[4px]" : "rounded-lg")}>
+            <span className={cn("relative block aspect-square overflow-hidden bg-elevated", studio ? "rounded-[8px] shadow-[0_2px_10px_rgba(0,0,0,0.12)]" : "rounded-lg")}>
               <TrackArt cover={t.cover} className="w-full h-full" />
               <span className="btn-accent absolute bottom-2 right-2 w-10 h-10 rounded-full flex items-center justify-center shadow-lg opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all">
                 <Play size={16} fill="currentColor" className="ml-0.5" />
@@ -201,10 +201,9 @@ export default function HomeView({ config, isPlaying, localTracks, recentTracks,
           <WaveCanvas playing={isPlaying} className="absolute right-6 top-3 w-[38%] max-w-[420px] h-[190px] text-accent" />
           {layout === "studio" ? (
             <>
-              <p className="label relative">Your station</p>
-              <h1 className="display relative mt-2 text-[76px] max-md:text-[52px] text-primary leading-[0.9]">
-                {partOfDay()} <i className="text-accent">drift</i>
-              </h1>
+              <h1 className="display relative text-[34px] text-primary leading-tight">Home</h1>
+              <p className="relative mt-5 text-[12px] font-semibold uppercase tracking-wide text-muted">Your station</p>
+              <h2 className="display relative mt-1 text-[22px] text-primary">{partOfDay()} drift</h2>
               <p className="relative mt-3 text-[13px] text-muted">An endless mix tuned to what you've been playing.</p>
             </>
           ) : (

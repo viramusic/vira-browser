@@ -258,7 +258,7 @@ export default function NowPlaying({
         <div className="w-full mt-4 flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <div className="display text-[24px] leading-tight text-primary truncate">{track?.title ?? "Nothing playing"}</div>
-            <div className="text-[13px] text-muted truncate">{track ? <ArtistLink name={track.artist} /> : "Pick a song to start"}</div>
+            <div className="text-[13px] text-muted truncate">{track ? <ArtistLink photo name={track.artist} /> : "Pick a song to start"}</div>
           </div>
           {track && (
             <button

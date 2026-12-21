@@ -79,7 +79,7 @@ export default function MobileShell({ layout, route, overlay, initial, avatar, p
               <TrackArt cover={track.cover} className={cn("w-10 h-10 shrink-0", float ? "rounded-full" : studio ? "rounded-none" : "rounded-md")} />
               <span className="min-w-0">
                 <span className="block text-[13px] font-semibold truncate">{track.title}</span>
-                <span className="block text-[12px] text-muted truncate"><ArtistLink name={track.artist} /></span>
+                <span className="block text-[12px] text-muted truncate"><ArtistLink photo name={track.artist} /></span>
               </span>
             </button>
             <button onClick={player.onTogglePlay} aria-label={isPlaying ? "Pause" : "Play"} className="icon-btn w-10 h-10 shrink-0">

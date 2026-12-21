@@ -1,3 +1,4 @@
+import ArtistAvatar from "@/components/ArtistAvatar";
 import ArtistLink from "@/components/ArtistLink";
 import { useContext } from "react";
 import { ArtistContext } from "@/components/ArtistLink";
@@ -108,7 +109,7 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
       name: g.name,
       sub: artist ? songs(g.tracks.length) : g.artist,
       round: artist,
-      art: <PlaylistArt cover={g.tracks[0].cover} />,
+      art: artist ? <ArtistAvatar name={g.name} className="w-full" /> : <PlaylistArt cover={g.tracks[0].cover} />,
       open: () => artist ? openArtist(g.name) : playTracks(g.tracks),
     }));
   } else {
