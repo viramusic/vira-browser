@@ -81,6 +81,8 @@ export interface AppConfig {
   layout: LayoutId;
   /** Seconds that one song fades into the next. 0 is off. */
   crossfade: number;
+  /** Snow and fairy lights from December 1 to January 6. */
+  holiday: boolean;
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -107,5 +109,6 @@ export const DEFAULT_CONFIG: AppConfig = {
   volumeHold: true,
   audioQuality: "auto",
   crossfade: 0,
+  holiday: true,
   layout: "classic",
 };

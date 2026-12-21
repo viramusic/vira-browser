@@ -38,7 +38,7 @@ const GROUPS: Array<{ label: string; items: Array<{ id: SectionId; label: string
   {
     label: "Interface",
     items: [
-      { id: "appearance", label: "Appearance", hint: "Choose how the app looks.", icon: SwatchBook, find: "layout classic float studio theme dark light system accent color motion sidebar pinned playlists" },
+      { id: "appearance", label: "Appearance", hint: "Choose how the app looks.", icon: SwatchBook, find: "layout classic float studio theme dark light system accent color motion sidebar pinned playlists christmas holiday snow" },
       { id: "overlay", label: "Overlay", hint: "A small player that floats above your other apps.", icon: LayoutGrid, find: "mini player always on top opacity" },
     ],
   },
@@ -388,6 +388,9 @@ export default function SettingsModal(props: Props) {
                       onUpdateConfig({ layout, accent }, centerOf(e));
                     }}
                   />
+                </Row>
+                <Row label="Christmas theme" hint="Snow and fairy lights over any theme, until January 6.">
+                  <Toggle checked={config.holiday ?? true} onChange={(holiday) => onUpdateConfig({ holiday })} label="Christmas theme" />
                 </Row>
                 <Row label="Theme" hint="Follow your system, or pick one.">
                   <Segmented

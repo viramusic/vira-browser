@@ -38,6 +38,7 @@ import {
   setMiniPlayer,
 } from "@/lib/tauri";
 import { fetchLyrics } from "@/lib/lyrics";
+import Holiday, { isHolidaySeason } from "@/components/Holiday";
 import type { Mix } from "@/lib/mixes";
 import { DEFAULT_CONFIG, type AppConfig, type Track, type Route, type WaveConfig } from "@/types";
 import { API_ORIGIN, mediaUrl, clamp, cn, trackCover, uid } from "@/lib/utils";
@@ -1480,6 +1481,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
   return (
     <LayoutContext.Provider value={layout}>
     <ActionsProvider value={actions}>
+      {config.holiday !== false && isHolidaySeason() && <Holiday reducedMotion={config.reducedMotion} />}
     <ArtistBrowser>
       <TrackMenuHost />
       {isPhone ? (
