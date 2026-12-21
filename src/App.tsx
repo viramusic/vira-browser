@@ -42,7 +42,7 @@ import type { Mix } from "@/lib/mixes";
 import { DEFAULT_CONFIG, type AppConfig, type Track, type Route, type WaveConfig } from "@/types";
 import { API_ORIGIN, mediaUrl, clamp, trackCover, uid } from "@/lib/utils";
 import { clearSession, getSessionUser, type AuthUser } from "@/lib/auth";
-import { getOnboardingState, getSimilarTracks, postListeningHistory } from "@/lib/viraApi";
+import { getOnboardingState, getSimilarTracks, postListeningHistory, authHeaders } from "@/lib/viraApi";
 import { isTauri } from "@/lib/utils";
 import { ActionsProvider, type Actions } from "@/lib/actions";
 import { usePlaylists } from "@/lib/usePlaylists";
@@ -310,7 +310,15 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
       const quality = configRef.current?.audioQuality || "auto";
       if (quality !== "auto") params.set("quality", quality);
       const qs = params.toString();
-      const res = await fetch(`${API_ORIGIN}/api/v1/resolve/${q}${qs ? `?${qs}` : ""}`);
+      // Signed in, the lookup counts against the account's own limit, not the whole connection's.
+      const headers = await authHeaders().catch(() => ({}) as Record<string, string>);
+      let res = await fetch(`${API_ORIGIN}/api/v1/resolve/${q}${qs ? `?${qs}` : ""}`, { headers });
+      // Too many lookups at once isn't a broken song: wait as long as the server asks, then try again.
+      for (let tries = 0; res.status === 429 && tries < 3; tries++) {
+        const wait = Math.min(Number(res.headers.get("retry-after")) || 5, 30);
+        await new Promise((r) => setTimeout(r, wait * 1000));
+        res = await fetch(`${API_ORIGIN}/api/v1/resolve/${q}${qs ? `?${qs}` : ""}`, { headers });
+      }
       if (!res.ok) return undefined;
       const json = await res.json() as any;
       const url = json?.url || json?.track?.playbackUrl || json?.resolved?.url;
@@ -763,7 +771,8 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
   const recordPlay = plays.record;
   // Record listening history to backend (best-effort, deduped by track+play state).
   useEffect(() => {
-    if (!currentTrack || !isPlaying) return;
+    // Only songs that actually played count, so skipped or broken ones don't fill the history.
+    if (!currentTrack || !isPlaying || startedTrackId !== currentTrack.id) return;
     const key = `${currentTrack.id}:${currentIndex}`;
     if (historySentRef.current === key) return;
     historySentRef.current = key;
@@ -778,7 +787,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
       sourceUrl: currentTrack.sourceUrl,
       provider: currentTrack.provider,
     });
-  }, [currentTrack, isPlaying, currentIndex, recordPlay]);
+  }, [currentTrack, isPlaying, currentIndex, recordPlay, startedTrackId]);
 
   const playTrackAt = useCallback((index: number) => {
     setCurrentIndex(index);
