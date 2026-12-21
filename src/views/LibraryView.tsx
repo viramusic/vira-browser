@@ -1,9 +1,10 @@
-import { LayoutGrid, Link2, List, Plus, Search, Upload } from "lucide-react";
+﻿import { CheckCircle2, Clock, LayoutGrid, Link2, List, Loader2, Music2, Plus, Search, Upload } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { BuiltInCollection, Track } from "@/types";
 import { cn } from "@/lib/utils";
 import { useActions } from "@/lib/actions";
 import type { PlaylistsApi } from "@/lib/usePlaylists";
+import { createAppleMusicPlaylist, previewAppleMusicPlaylist, type AppleMusicPreview, type AppleMusicImportProgress } from "@/lib/viraApi";
 import CollectionArt, { PlaylistArt } from "@/components/CollectionArt";
 import Modal from "@/components/Modal";
 
@@ -30,16 +31,44 @@ type Group = { name: string; artist: string; tracks: Track[] };
 
 const songs = (n: number) => `${n} ${n === 1 ? "song" : "songs"}`;
 
+function formatMs(ms: number) {
+  const total = Math.max(0, Math.round(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+type AppleImportState = {
+  step: "input" | "previewing" | "preview" | "importing" | "done";
+  url: string;
+  preview: AppleMusicPreview | null;
+  name: string;
+  progress: { completed: number; total: number; matched: number; unmatched: number; current?: string };
+  result: AppleMusicImportProgress | null;
+  error: string | null;
+};
+
+const emptyAppleState: AppleImportState = {
+  step: "input",
+  url: "",
+  preview: null,
+  name: "",
+  progress: { completed: 0, total: 0, matched: 0, unmatched: 0 },
+  result: null,
+  error: null,
+};
+
 export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props) {
   const { navigate, playTracks } = useActions();
-  const { playlists, create, importSpotify } = playlistsApi;
+  const { playlists, create, importSpotify, refresh } = playlistsApi;
   const [filter, setFilter] = useState<Filter>("All");
   const [query, setQuery] = useState("");
   const [layout, setLayout] = useState(() => (localStorage.getItem(LAYOUT_KEY) === "list" ? "list" : "grid"));
-  const [dialog, setDialog] = useState<"create" | "spotify" | null>(null);
+  const [dialog, setDialog] = useState<"create" | "spotify" | "apple" | null>(null);
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [apple, setApple] = useState<AppleImportState>(emptyAppleState);
 
   // Albums and artists come from songs you keep: liked, on this device, and in playlists.
   const groups = useMemo(() => {
@@ -61,7 +90,7 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
     return { albums: [...albums.values()], artists: [...artists.values()] };
   }, [tracks, playlists]);
 
-  let entries: Entry[];
+  let entries: Entry[] = [];
   if (filter === "Albums" || filter === "Artists") {
     const artist = filter === "Artists";
     entries = (artist ? groups.artists : groups.albums).map((g) => ({
@@ -99,10 +128,15 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
     localStorage.setItem(LAYOUT_KEY, next);
     setLayout(next);
   };
-  const openDialog = (d: "create" | "spotify") => {
+  const openDialog = (d: "create" | "spotify" | "apple") => {
     setValue("");
     setError(null);
+    setApple(emptyAppleState);
     setDialog(d);
+  };
+  const closeDialog = () => {
+    if (busy || apple.step === "previewing" || apple.step === "importing") return;
+    setDialog(null);
   };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,6 +155,51 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
     }
   };
 
+  const loadApplePreview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const url = apple.url.trim();
+    if (!url || apple.step === "previewing") return;
+    setApple((s) => ({ ...s, step: "previewing", error: null, preview: null, result: null }));
+    try {
+      const preview = await previewAppleMusicPlaylist(url);
+      setApple((s) => ({ ...s, step: "preview", preview, name: preview.title, error: null }));
+    } catch (err) {
+      setApple((s) => ({ ...s, step: "input", error: err instanceof Error ? err.message : "Could not load playlist." }));
+    }
+  };
+
+  const runAppleImport = async () => {
+    if (!apple.preview || apple.step === "importing") return;
+    const name = apple.name.trim() || apple.preview.title;
+    setApple((s) => ({
+      ...s,
+      step: "importing",
+      error: null,
+      progress: { completed: 0, total: s.preview?.trackCount || 0, matched: 0, unmatched: 0 },
+      result: null,
+    }));
+    try {
+      const result = await createAppleMusicPlaylist({ url: apple.preview.url, name }, (evt) => {
+        if (evt.type === "progress" || evt.type === "start") {
+          setApple((s) => ({
+            ...s,
+            progress: {
+              completed: evt.completed ?? s.progress.completed,
+              total: evt.total ?? s.progress.total,
+              matched: evt.matched ?? s.progress.matched,
+              unmatched: evt.unmatched ?? s.progress.unmatched,
+              current: evt.current ? `${evt.current.title} — ${evt.current.artist}` : s.progress.current,
+            },
+          }));
+        }
+      });
+      await refresh().catch(() => {});
+      setApple((s) => ({ ...s, step: "done", result, error: null }));
+    } catch (err) {
+      setApple((s) => ({ ...s, step: "preview", error: err instanceof Error ? err.message : "Import failed." }));
+    }
+  };
+
   const creating = dialog === "create";
   const iconBtn = (label: string, Icon: typeof List, onClick: () => void, pressed?: boolean) => (
     <button
@@ -133,6 +212,8 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
       <Icon size={15} />
     </button>
   );
+
+  const applePct = apple.progress.total > 0 ? Math.round((apple.progress.completed / apple.progress.total) * 100) : 0;
 
   return (
     <div className="h-full overflow-y-auto p-6">
@@ -149,6 +230,7 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
         </div>
         {iconBtn("Grid", LayoutGrid, () => pickLayout("grid"), layout === "grid")}
         {iconBtn("List", List, () => pickLayout("list"), layout === "list")}
+        {iconBtn("Import an Apple Music playlist", Music2, () => openDialog("apple"))}
         {iconBtn("Import a Spotify playlist", Link2, () => openDialog("spotify"))}
         {iconBtn("Add music files", Upload, onPickFiles)}
         <button onClick={() => openDialog("create")} className="btn btn-accent">
@@ -159,7 +241,7 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
       {entries.length === 0 ? (
         <p className="py-24 text-center text-[14px] text-muted">
           {needle
-            ? `Nothing here matches “${query.trim()}”.`
+            ? `Nothing here matches "${query.trim()}".`
             : filter === "Playlists"
               ? "You have no playlists yet. Create one to get started."
               : `${filter} show up here once you like songs or add them to a playlist.`}
@@ -188,7 +270,7 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
         </div>
       )}
 
-      <Modal open={dialog !== null} title={creating ? "Create playlist" : "Import a Spotify playlist"} onClose={() => setDialog(null)}>
+      <Modal open={dialog === "create" || dialog === "spotify"} title={creating ? "Create playlist" : "Import a Spotify playlist"} onClose={closeDialog}>
         <form onSubmit={submit}>
           <label className="block text-[13px] font-medium mb-2" htmlFor="library-dialog-input">
             {creating ? "Name" : "Playlist link"}
@@ -208,14 +290,223 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
             </p>
           )}
           <div className="mt-5 flex justify-end gap-2">
-            <button type="button" onClick={() => setDialog(null)} className="btn">
+            <button type="button" onClick={closeDialog} className="btn">
               Cancel
             </button>
             <button type="submit" disabled={!value.trim() || busy} className="btn btn-accent">
-              {creating ? (busy ? "Creating…" : "Create playlist") : busy ? "Importing…" : "Import"}
+              {creating ? (busy ? "Creating..." : "Create playlist") : busy ? "Importing..." : "Import"}
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={dialog === "apple"}
+        title={
+          apple.step === "done" ? "Apple Music import complete"
+          : apple.step === "importing" ? "Importing playlist"
+          : apple.step === "preview" ? "Import Apple Music playlist"
+          : "Import an Apple Music playlist"
+        }
+        onClose={closeDialog}
+        wide
+      >
+        {apple.step === "input" || apple.step === "previewing" ? (
+          <form onSubmit={loadApplePreview}>
+            <label className="block text-[13px] font-medium mb-2" htmlFor="apple-music-url">
+              Playlist link
+            </label>
+            <input
+              id="apple-music-url"
+              autoFocus
+              value={apple.url}
+              maxLength={500}
+              onChange={(e) => setApple((s) => ({ ...s, url: e.target.value, error: null }))}
+              placeholder="https://music.apple.com/us/playlist/..."
+              className="field h-11"
+            />
+            <p className="mt-2 text-[12px] text-muted">Paste a public Apple Music playlist link. No Apple account or paid API needed.</p>
+            {apple.error && <p role="alert" className="mt-2 text-[13px] text-danger">{apple.error}</p>}
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={closeDialog} className="btn">Cancel</button>
+              <button type="submit" disabled={!apple.url.trim() || apple.step === "previewing"} className="btn btn-accent">
+                {apple.step === "previewing" ? (<><Loader2 size={15} className="animate-spin" /> Loading...</>) : "Load playlist"}
+              </button>
+            </div>
+          </form>
+        ) : apple.step === "preview" && apple.preview ? (
+          <div>
+            <div className="flex gap-4 items-start">
+              <div className="w-28 h-28 shrink-0 rounded-xl overflow-hidden bg-hover">
+                {apple.preview.artwork ? (
+                  <img src={apple.preview.artwork} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-muted"><Music2 size={28} /></div>
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted mb-1">Apple Music playlist</p>
+                <p className="text-[18px] font-semibold text-primary leading-tight truncate" title={apple.preview.title}>{apple.preview.title}</p>
+                <p className="mt-1 text-[13px] text-muted truncate">By {apple.preview.creator}</p>
+                <div className="mt-2 flex items-center gap-3 text-[12px] text-muted flex-wrap">
+                  <span className="inline-flex items-center gap-1"><List size={13} /> {songs(apple.preview.trackCount)}</span>
+                  <span className="inline-flex items-center gap-1"><Clock size={13} /> {apple.preview.totalDurationLabel}</span>
+                </div>
+                {apple.preview.description && <p className="mt-2 text-[12px] text-muted line-clamp-2">{apple.preview.description}</p>}
+              </div>
+            </div>
+
+            {apple.preview.warnings.length > 0 && (
+              <div className="mt-4 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-[12px] text-amber-200">
+                {apple.preview.warnings.map((w, i) => <p key={i}>{w}</p>)}
+              </div>
+            )}
+
+            <div className="mt-5">
+              <label className="block text-[13px] font-medium mb-2" htmlFor="apple-playlist-name">Playlist name</label>
+              <input
+                id="apple-playlist-name"
+                value={apple.name}
+                maxLength={120}
+                onChange={(e) => setApple((s) => ({ ...s, name: e.target.value }))}
+                className="field h-11"
+                placeholder={apple.preview.title}
+              />
+              <p className="mt-2 text-[12px] text-muted">The playlist will be created on Vira with creator attribution: {apple.preview.creator}.</p>
+            </div>
+
+            <div className="mt-5">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-[13px] font-medium">Songs</p>
+                <p className="text-[12px] text-muted">{apple.preview.trackCount} tracks</p>
+              </div>
+              <div className="max-h-[280px] overflow-y-auto rounded-xl border border-white/10 bg-black/10">
+                {apple.preview.tracks.map((t) => (
+                  <div key={`${t.index}-${t.songId || t.title}`} className="flex items-center gap-3 px-3 py-2 border-b border-white/5 last:border-b-0">
+                    <span className="w-7 text-right text-[12px] text-muted tabular-nums shrink-0">{t.index}</span>
+                    <div className="w-9 h-9 rounded-md overflow-hidden bg-hover shrink-0">
+                      {t.artwork ? <img src={t.artwork} alt="" className="w-full h-full object-cover" loading="lazy" /> : <div className="w-full h-full" />}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13px] text-primary truncate">
+                        {t.title}
+                        {t.explicit && <span className="ml-2 inline-flex items-center rounded px-1 py-px text-[9px] font-semibold align-middle bg-white/10 text-muted">E</span>}
+                      </p>
+                      <p className="text-[12px] text-muted truncate">{t.artist}{t.album ? ` • ${t.album}` : ""}</p>
+                    </div>
+                    <span className="text-[12px] text-muted tabular-nums shrink-0">{formatMs(t.durationMs)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {apple.error && <p role="alert" className="mt-3 text-[13px] text-danger">{apple.error}</p>}
+
+            <div className="mt-5 flex justify-between gap-2">
+              <button type="button" onClick={() => setApple((s) => ({ ...s, step: "input", error: null }))} className="btn">Back</button>
+              <div className="flex gap-2">
+                <button type="button" onClick={closeDialog} className="btn">Cancel</button>
+                <button type="button" onClick={runAppleImport} className="btn btn-accent">
+                  Import playlist
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : apple.step === "importing" ? (
+          <div>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-12 h-12 rounded-lg overflow-hidden bg-hover shrink-0">
+                {apple.preview?.artwork ? <img src={apple.preview.artwork} alt="" className="w-full h-full object-cover" /> : null}
+              </div>
+              <div className="min-w-0">
+                <p className="text-[14px] font-medium text-primary truncate">{apple.name || apple.preview?.title}</p>
+                <p className="text-[12px] text-muted truncate">Matching songs to your Vira catalog…</p>
+              </div>
+            </div>
+
+            <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+              <div className="h-full bg-white/80 rounded-full transition-[width] duration-200" style={{ width: `${applePct}%` }} />
+            </div>
+            <div className="mt-2 flex items-center justify-between text-[12px] text-muted">
+              <span>{apple.progress.completed} / {apple.progress.total} songs checked</span>
+              <span>{applePct}%</span>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-3 text-[12px]">
+              <div className="rounded-lg bg-white/5 px-3 py-2">
+                <p className="text-muted">Matched</p>
+                <p className="text-[18px] font-semibold text-primary mt-0.5">{apple.progress.matched}</p>
+              </div>
+              <div className="rounded-lg bg-white/5 px-3 py-2">
+                <p className="text-muted">Unmatched</p>
+                <p className="text-[18px] font-semibold text-primary mt-0.5">{apple.progress.unmatched}</p>
+              </div>
+            </div>
+            {apple.progress.current && (
+              <p className="mt-3 text-[12px] text-muted truncate">Checking: {apple.progress.current}</p>
+            )}
+          </div>
+        ) : apple.step === "done" && apple.result ? (
+          <div>
+            <div className="flex items-start gap-3">
+              <CheckCircle2 size={20} className="text-green-400 shrink-0 mt-0.5" />
+              <div>
+                <p className="text-[15px] font-medium text-primary">Playlist imported</p>
+                <p className="mt-1 text-[13px] text-muted">
+                  "{apple.result.playlist?.name || apple.name}" was created on Vira.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 grid grid-cols-3 gap-3 text-[12px]">
+              <div className="rounded-lg bg-white/5 px-3 py-2">
+                <p className="text-muted">Imported</p>
+                <p className="text-[18px] font-semibold text-primary mt-0.5">{apple.result.imported ?? 0}</p>
+              </div>
+              <div className="rounded-lg bg-white/5 px-3 py-2">
+                <p className="text-muted">Matched</p>
+                <p className="text-[18px] font-semibold text-primary mt-0.5">{apple.result.matched ?? 0}</p>
+              </div>
+              <div className="rounded-lg bg-white/5 px-3 py-2">
+                <p className="text-muted">Unmatched</p>
+                <p className="text-[18px] font-semibold text-primary mt-0.5">{apple.result.unmatched ?? 0}</p>
+              </div>
+            </div>
+
+            {apple.result.warnings && apple.result.warnings.length > 0 && (
+              <div className="mt-4 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-[12px] text-amber-200">
+                {apple.result.warnings.map((w, i) => <p key={i}>{w}</p>)}
+              </div>
+            )}
+
+            {apple.result.unmatchedTracks && apple.result.unmatchedTracks.length > 0 && (
+              <div className="mt-4">
+                <p className="text-[13px] font-medium mb-2">Unmatched songs</p>
+                <div className="max-h-[180px] overflow-y-auto rounded-xl border border-white/10 bg-black/10">
+                  {apple.result.unmatchedTracks.map((t) => (
+                    <div key={`${t.index}-${t.title}`} className="flex items-center gap-3 px-3 py-2 border-b border-white/5 last:border-b-0 text-[12px]">
+                      <span className="w-7 text-right text-muted tabular-nums shrink-0">{t.index}</span>
+                      <span className="text-primary truncate">{t.title}</span>
+                      <span className="text-muted truncate">— {t.artist}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={closeDialog} className="btn">Close</button>
+              {apple.result.playlist?.id && (
+                <button
+                  type="button"
+                  onClick={() => { const id = apple.result?.playlist?.id; setDialog(null); if (id) navigate({ view: "collection", id }); }}
+                  className="btn btn-accent"
+                >
+                  Open playlist
+                </button>
+              )}
+            </div>
+          </div>
+        ) : null}
       </Modal>
     </div>
   );

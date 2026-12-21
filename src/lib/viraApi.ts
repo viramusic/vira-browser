@@ -251,6 +251,112 @@ export async function removeTrackFromMyPlaylist(playlistId: string, trackId: str
 }
 
 
+﻿export type AppleMusicTrack = {
+  index: number;
+  title: string;
+  artist: string;
+  album: string | null;
+  artwork: string | null;
+  songId: string | null;
+  durationMs: number;
+  explicit: boolean;
+  url: string | null;
+};
+
+export type AppleMusicPreview = {
+  source: "apple_music";
+  url: string;
+  playlistId: string;
+  storefront: string;
+  title: string;
+  creator: string;
+  description: string | null;
+  artwork: string | null;
+  trackCount: number;
+  totalDurationMs: number;
+  totalDurationLabel: string;
+  tracks: AppleMusicTrack[];
+  warnings: string[];
+  cached?: boolean;
+};
+
+export type AppleMusicImportProgress = {
+  type: "start" | "progress" | "done";
+  total?: number;
+  completed?: number;
+  matched?: number;
+  unmatched?: number;
+  title?: string;
+  current?: { title: string; artist: string; index: number };
+  playlist?: { id: string; name: string; description?: string | null; artwork?: string | null; trackCount: number; source: string; sourcePlaylistId: string };
+  imported?: number;
+  unmatchedTracks?: Array<{ index: number; title: string; artist: string }>;
+  warnings?: string[];
+};
+
+export async function previewAppleMusicPlaylist(url: string): Promise<AppleMusicPreview> {
+  const res = await fetch(`${API_BASE}/api/import/apple-music`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    body: JSON.stringify({ url }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((json as any)?.error?.message || `Apple Music import failed (${res.status})`);
+  return json as AppleMusicPreview;
+}
+
+export async function createAppleMusicPlaylist(
+  input: { url: string; name?: string },
+  onEvent?: (event: AppleMusicImportProgress) => void,
+): Promise<AppleMusicImportProgress> {
+  const res = await fetch(`${API_BASE}/api/import/apple-music/create`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const json = await res.json().catch(() => ({}));
+    throw new Error((json as any)?.error?.message || `Apple Music import failed (${res.status})`);
+  }
+  if (!res.body) throw new Error("Import stream unavailable.");
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let last: AppleMusicImportProgress | null = null;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let nl = buffer.indexOf("\n");
+    while (nl >= 0) {
+      const line = buffer.slice(0, nl).trim();
+      buffer = buffer.slice(nl + 1);
+      if (line) {
+        try {
+          const evt = JSON.parse(line) as AppleMusicImportProgress;
+          last = evt;
+          onEvent?.(evt);
+        } catch {
+          // ignore malformed progress line
+        }
+      }
+      nl = buffer.indexOf("\n");
+    }
+  }
+  // flush tail
+  const tail = buffer.trim();
+  if (tail) {
+    try { const evt = JSON.parse(tail) as AppleMusicImportProgress; last = evt; onEvent?.(evt); } catch {}
+  }
+
+  if (!last || last.type !== "done") {
+    throw new Error("The import did not finish. Please try again.");
+  }
+  return last;
+}
+
 export type OnboardingState = {
   onboardingCompleted: boolean;
   onboardingStep: number;

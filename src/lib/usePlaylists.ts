@@ -219,7 +219,19 @@ export function usePlaylists(userId: string | null) {
     return pl.id;
   }, []);
 
-  return { playlists, loading, create, update, setPublic, saveCopy, remove, addTrack, removeTrack, importSpotify };
+  const refresh = useCallback(async () => {
+    const session = await getSession().catch(() => null);
+    if (!session?.token) return;
+    try {
+      const list = await getMyPlaylists();
+      const remote = list.map(mapSavedPlaylistToUi);
+      setPlaylists((prev) => [...prev.filter((p) => isLocalOnly(p.id)), ...remote]);
+    } catch {
+      /* keep local */
+    }
+  }, []);
+
+  return { playlists, loading, create, update, setPublic, saveCopy, remove, addTrack, removeTrack, importSpotify, refresh };
 }
 
 export type PlaylistsApi = ReturnType<typeof usePlaylists>;
