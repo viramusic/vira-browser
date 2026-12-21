@@ -1,3 +1,4 @@
+import ArtistLink from "@/components/ArtistLink";
 import TrackArt from "@/components/TrackArt";
 import { ArrowDownWideNarrow, Image as ImageIcon, ListMusic, Link2, Pencil, Pin, PinOff, Play, Plus, Search, Shuffle, Trash2, Upload } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
@@ -259,7 +260,7 @@ export default function CollectionView({
                 <TrackArt cover={t.cover} className="w-11 h-11 rounded-lg" />
                 <div className="min-w-0">
                   <div className={cn("text-[14px] font-medium truncate", currentTrackId === t.id ? "text-accent" : "text-primary")}>{t.title}</div>
-                  <div className="text-[13px] text-muted truncate mt-0.5">{t.artist}</div>
+                  <div className="text-[13px] text-muted truncate mt-0.5"><ArtistLink name={t.artist} /></div>
                 </div>
                 <div className="text-[13px] text-muted truncate">{t.album}</div>
                 <div className="text-[13px] text-muted tabular-nums text-right">{formatTime(t.duration)}</div>

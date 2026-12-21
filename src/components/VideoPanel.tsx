@@ -1,3 +1,4 @@
+import ArtistLink from "@/components/ArtistLink";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Loader2, Music2 } from "lucide-react";
 import type { Track } from "@/types";
@@ -57,7 +58,7 @@ export default function VideoPanel({ track, videoUrl, audioRef, onError, onClose
       {!ready && <Loader2 size={28} className="absolute left-1/2 top-1/2 -ml-3.5 -mt-3.5 text-white/60 animate-spin" />}
       <div className="absolute top-0 inset-x-0 p-5 flex items-center justify-between gap-4 bg-gradient-to-b from-black/60 to-transparent">
         <div className="min-w-0 text-[14px] text-white truncate">
-          <span className="font-medium">{track.title}</span> <span className="text-white/65">· {track.artist}</span>
+          <span className="font-medium">{track.title}</span> <span className="text-white/65">· <ArtistLink name={track.artist} /></span>
         </div>
         <button onClick={onClose} className="btn shrink-0 bg-white/15 text-white hover:bg-white/25">
           <Music2 size={15} /> Switch to audio

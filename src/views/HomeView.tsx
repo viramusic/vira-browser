@@ -1,3 +1,4 @@
+import ArtistLink from "@/components/ArtistLink";
 ﻿import { ChevronLeft, ChevronRight, Play, SlidersHorizontal } from "lucide-react";
 import TrackArt from "@/components/TrackArt";
 import { useEffect, useRef, useState } from "react";
@@ -119,7 +120,7 @@ function CoverRow({ title, tracks }: { title: Title; tracks: Track[] }) {
               </span>
             </span>
             <span className="block mt-2.5 text-[14px] font-medium text-primary truncate">{t.title}</span>
-            <span className="block mt-0.5 text-[13px] text-muted truncate">{t.artist}</span>
+            <span className="block mt-0.5 text-[13px] text-muted truncate"><ArtistLink name={t.artist} /></span>
           </button>
         ))}
       </div>

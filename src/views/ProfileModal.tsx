@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import ArtistLink, { ArtistContext } from "@/components/ArtistLink";
 import { Camera, Clock, Eye, EyeOff, GripVertical, Headphones, ListMusic, Mic, Music, Pencil, X } from "lucide-react";
 import Avatar from "@/components/Avatar";
 import { openTrackMenu } from "@/components/TrackMenu";
@@ -41,7 +43,7 @@ function Empty({ icon: Icon, title, hint, children }: { icon: typeof Clock; titl
   );
 }
 
-function Line({ cover, title, sub, onClick, track }: { cover: string; title: string; sub: string; onClick?: () => void; track?: Track }) {
+function Line({ cover, title, sub, onClick, track }: { cover: string; title: string; sub: React.ReactNode; onClick?: () => void; track?: Track }) {
   const body = (
     <>
       <PlaylistArt cover={cover} className="w-10 h-10 rounded-lg shrink-0" />
@@ -62,6 +64,7 @@ function Line({ cover, title, sub, onClick, track }: { cover: string; title: str
 }
 
 export default function ProfileModal({ profile, plays, pinnedPlaylists, nowPlaying, onClose }: Props) {
+  const openArtist = useContext(ArtistContext);
   const { play, playlists, navigate } = useActions();
   const [editing, setEditing] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
@@ -95,20 +98,20 @@ export default function ProfileModal({ profile, plays, pinnedPlaylists, nowPlayi
       case "topTracks":
         return plays.topTracks.length ? (
           plays.topTracks.map((p) => (
-            <Line key={p.track.id} cover={p.track.cover} title={p.track.title} sub={`${p.track.artist} · ${times(p.count)}`} onClick={() => play(p.track, "play")} track={p.track} />
+            <Line key={p.track.id} cover={p.track.cover} title={p.track.title} sub={<><ArtistLink name={p.track.artist} /> · {times(p.count)}</>} onClick={() => play(p.track, "play")} track={p.track} />
           ))
         ) : (
           <Empty icon={Music} title="No top tracks yet" hint="Listen to a few songs and your favourites show up here" />
         );
       case "topArtists":
         return plays.topArtists.length ? (
-          plays.topArtists.map((a) => <Line key={a.name} cover={a.cover} title={a.name} sub={times(a.count)} />)
+          plays.topArtists.map((a) => <Line key={a.name} cover={a.cover} title={a.name} sub={times(a.count)} onClick={() => openArtist(a.name)} />)
         ) : (
           <Empty icon={Mic} title="No top artists yet" hint="The artists you play most will gather here" />
         );
       case "recent":
         return plays.recent.length ? (
-          plays.recent.slice(0, 5).map((t) => <Line key={t.id} cover={t.cover} title={t.title} sub={t.artist} onClick={() => play(t, "play")} track={t} />)
+          plays.recent.slice(0, 5).map((t) => <Line key={t.id} cover={t.cover} title={t.title} sub={<ArtistLink name={t.artist} />} onClick={() => play(t, "play")} track={t} />)
         ) : (
           <Empty icon={Clock} title="Nothing played yet" hint="Your latest tracks will show up here" />
         );
@@ -126,7 +129,7 @@ export default function ProfileModal({ profile, plays, pinnedPlaylists, nowPlayi
         );
       case "nowPlaying":
         return nowPlaying ? (
-          <Line cover={nowPlaying.cover} title={nowPlaying.title} sub={nowPlaying.artist} />
+          <Line cover={nowPlaying.cover} title={nowPlaying.title} sub={<ArtistLink name={nowPlaying.artist} />} />
         ) : (
           <Empty icon={Headphones} title="Nothing playing" hint="Press play and it shows up here" />
         );

@@ -1,3 +1,4 @@
+import ArtistLink from "@/components/ArtistLink";
 ﻿import {
   Pause,
   Play,
@@ -176,7 +177,7 @@ export default function NowPlaying({
               {t.title}
             </div>
             <div className="text-[11px] text-muted truncate flex items-center gap-1.5">
-              <span className="truncate">{t.artist}</span>
+              <span className="truncate"><ArtistLink name={t.artist} /></span>
               {opts.recommended && (
                 <span className="shrink-0 px-1.5 py-0.5 rounded text-[10px] text-accent bg-accent-soft">Auto</span>
               )}
@@ -257,7 +258,7 @@ export default function NowPlaying({
         <div className="w-full mt-4 flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <div className="display text-[24px] leading-tight text-primary truncate">{track?.title ?? "Nothing playing"}</div>
-            <div className="text-[13px] text-muted truncate">{track?.artist ?? "Pick a song to start"}</div>
+            <div className="text-[13px] text-muted truncate">{track ? <ArtistLink name={track.artist} /> : "Pick a song to start"}</div>
           </div>
           {track && (
             <button

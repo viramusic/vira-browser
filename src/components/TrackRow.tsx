@@ -1,3 +1,4 @@
+import ArtistLink from "@/components/ArtistLink";
 import TrackArt from "@/components/TrackArt";
 import { Play } from "lucide-react";
 import type { Track } from "@/types";
@@ -20,7 +21,7 @@ export default function TrackRow({ track, onPlay }: { track: Track; onPlay?: () 
         </span>
         <span className="min-w-0 flex-1">
           <span className={cn("block truncate text-[14px] font-medium", active ? "text-accent" : "text-primary")}>{track.title}</span>
-          <span className="block truncate text-[13px] text-muted mt-0.5">{track.artist}</span>
+          <span className="block truncate text-[13px] text-muted mt-0.5"><ArtistLink name={track.artist} /></span>
         </span>
         {track.duration > 0 && <span className="text-[12px] text-muted tabular-nums">{formatTime(track.duration)}</span>}
       </button>

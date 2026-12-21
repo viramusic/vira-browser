@@ -1,3 +1,4 @@
+import ArtistBrowser from "@/views/ArtistView";
 import { useMediaSession } from "@/lib/mediaSession";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import TopBar from "@/components/TopBar";
@@ -1351,6 +1352,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
   return (
     <LayoutContext.Provider value={layout}>
     <ActionsProvider value={actions}>
+    <ArtistBrowser>
       <TrackMenuHost />
       {isPhone ? (
         <MobileShell
@@ -1529,6 +1531,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
           {notice}
         </div>
       )}
+    </ArtistBrowser>
     </ActionsProvider>
     </LayoutContext.Provider>
   );

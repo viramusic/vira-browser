@@ -1,3 +1,4 @@
+import ArtistLink from "@/components/ArtistLink";
 import { useState } from "react";
 import { Play, Plus } from "lucide-react";
 import Modal from "@/components/Modal";
@@ -50,7 +51,7 @@ export default function SharedPlaylistModal({ playlist, onSave, onClose }: Props
             <TrackArt cover={t.cover} className="w-10 h-10 rounded-md shrink-0" />
             <div className="min-w-0 flex-1">
               <div className="text-[13px] font-medium truncate">{t.title}</div>
-              <div className="text-[12px] text-muted truncate">{t.artist}</div>
+              <div className="text-[12px] text-muted truncate"><ArtistLink name={t.artist} /></div>
             </div>
             <span className="text-[12px] text-muted tabular-nums">{formatTime(t.duration)}</span>
           </li>

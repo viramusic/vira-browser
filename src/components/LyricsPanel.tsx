@@ -1,3 +1,4 @@
+import ArtistLink from "@/components/ArtistLink";
 import { useEffect, useRef, useState } from "react";
 import { X, Music2, Loader2 } from "lucide-react";
 import type { Track } from "@/types";
@@ -93,7 +94,7 @@ export default function LyricsPanel({ track, isPlaying, onSeek, onClose }: Props
                   <>
                     <span className="font-medium text-white">{track.title}</span>
                     <span className="text-white/40 mx-2">·</span>
-                    <span className="text-white/65">{track.artist}</span>
+                    <span className="text-white/65"><ArtistLink name={track.artist} /></span>
                   </>
                 ) : (
                   "No track playing"
@@ -117,7 +118,7 @@ export default function LyricsPanel({ track, isPlaying, onSeek, onClose }: Props
                 {track ? (
                   <>
                     <span className="display text-[22px] text-primary">{track.title}</span>
-                    <span className="text-[13px] text-muted ml-2">{track.artist}</span>
+                    <span className="text-[13px] text-muted ml-2"><ArtistLink name={track.artist} /></span>
                   </>
                 ) : (
                   <span className="text-[13px] text-muted">No track playing</span>
@@ -138,7 +139,7 @@ export default function LyricsPanel({ track, isPlaying, onSeek, onClose }: Props
               <>
                 <TrackArt cover={track.cover} className="w-14 h-14 rounded-2xl shadow-soft" />
                 <div className="mt-3 text-[15px] font-semibold text-primary max-w-[60%] truncate">{track.title}</div>
-                <div className="text-[12px] text-muted max-w-[60%] truncate">{track.artist}</div>
+                <div className="text-[12px] text-muted max-w-[60%] truncate"><ArtistLink name={track.artist} /></div>
               </>
             ) : (
               <div className="text-[13px] text-muted">No track playing</div>

@@ -1,3 +1,4 @@
+import ArtistLink from "@/components/ArtistLink";
 ﻿import {
   Pause,
   Play,
@@ -179,7 +180,7 @@ export default function PlayerBar({
               {t.title}
             </div>
             <div className="text-[11px] text-muted truncate flex items-center gap-1.5">
-              <span className="truncate">{t.artist}</span>
+              <span className="truncate"><ArtistLink name={t.artist} /></span>
               {opts.recommended && (
                 <span className="shrink-0 px-1.5 py-0.5 rounded text-[10px] text-accent bg-accent-soft">Auto</span>
               )}
@@ -240,7 +241,7 @@ export default function PlayerBar({
             {track?.title ?? "Nothing playing"}
           </div>
           <div className="text-[12px] text-muted truncate mt-0.5">
-            {track?.artist ?? "Pick a track to start listening"}
+            {track ? <ArtistLink name={track.artist} /> : "Pick a track to start listening"}
           </div>
         </div>
         {track && (
@@ -416,7 +417,7 @@ export default function PlayerBar({
                   <TrackArt cover={track.cover} className="w-10 h-10 rounded-md flex-shrink-0" />
                   <div className="min-w-0 flex-1">
                     <div className="text-[12px] text-accent font-medium truncate">{track.title}</div>
-                    <div className="text-[11px] text-muted truncate">{track.artist}</div>
+                    <div className="text-[11px] text-muted truncate"><ArtistLink name={track.artist} /></div>
                   </div>
                   <span className="text-[11px] text-muted tabular-nums">{formatTime(effectiveDuration)}</span>
                 </div>

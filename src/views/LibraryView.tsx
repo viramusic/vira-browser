@@ -1,3 +1,6 @@
+import ArtistLink from "@/components/ArtistLink";
+import { useContext } from "react";
+import { ArtistContext } from "@/components/ArtistLink";
 ﻿import { CheckCircle2, Clock, LayoutGrid, Link2, List, Loader2, Plus, Search, Upload } from "lucide-react";
 import { useMemo, useState, type ComponentType } from "react";
 import type { BuiltInCollection, Track } from "@/types";
@@ -65,6 +68,7 @@ const emptyAppleState: AppleImportState = {
 };
 
 export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props) {
+  const openArtist = useContext(ArtistContext);
   const { navigate, playTracks } = useActions();
   const { playlists, create, importSpotify, refresh } = playlistsApi;
   const [filter, setFilter] = useState<Filter>("All");
@@ -105,7 +109,7 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
       sub: artist ? songs(g.tracks.length) : g.artist,
       round: artist,
       art: <PlaylistArt cover={g.tracks[0].cover} />,
-      open: () => playTracks(g.tracks),
+      open: () => artist ? openArtist(g.name) : playTracks(g.tracks),
     }));
   } else {
     entries = playlists.map((p) => ({
@@ -398,7 +402,7 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
                         {t.title}
                         {t.explicit && <span className="ml-2 inline-flex items-center rounded px-1 py-px text-[9px] font-semibold align-middle bg-white/10 text-muted">E</span>}
                       </p>
-                      <p className="text-[12px] text-muted truncate">{t.artist}{t.album ? ` • ${t.album}` : ""}</p>
+                      <p className="text-[12px] text-muted truncate"><ArtistLink name={t.artist} />{t.album ? ` • ${t.album}` : ""}</p>
                     </div>
                     <span className="text-[12px] text-muted tabular-nums shrink-0">{formatMs(t.durationMs)}</span>
                   </div>
@@ -492,7 +496,7 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
                     <div key={`${t.index}-${t.title}`} className="flex items-center gap-3 px-3 py-2 border-b border-white/5 last:border-b-0 text-[12px]">
                       <span className="w-7 text-right text-muted tabular-nums shrink-0">{t.index}</span>
                       <span className="text-primary truncate">{t.title}</span>
-                      <span className="text-muted truncate">— {t.artist}</span>
+                      <span className="text-muted truncate">— <ArtistLink name={t.artist} /></span>
                     </div>
                   ))}
                 </div>
