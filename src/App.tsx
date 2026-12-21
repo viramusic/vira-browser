@@ -38,6 +38,7 @@ import {
   setMiniPlayer,
 } from "@/lib/tauri";
 import { fetchLyrics } from "@/lib/lyrics";
+import type { Mix } from "@/lib/mixes";
 import { DEFAULT_CONFIG, type AppConfig, type Track, type Route, type WaveConfig } from "@/types";
 import { API_ORIGIN, mediaUrl, clamp, trackCover, uid } from "@/lib/utils";
 import { clearSession, getSessionUser, type AuthUser } from "@/lib/auth";
@@ -1338,6 +1339,10 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
     [localTracks, likedTracks, playlists],
   );
   const pickFiles = useCallback(() => fileRef.current?.click(), []);
+  const saveMix = async (mix: Mix) => {
+    await playlistsApi.saveCopy({ name: mix.name, description: `Made for you from ${mix.artist} and artists like them.`, cover: mix.cover, tracks: mix.tracks });
+    setNotice(`Saved “${mix.name}” to your Library.`);
+  };
 
   const playerProps: Omit<ComponentProps<typeof PlayerBar>, "variant"> = {
     track: currentTrack,
@@ -1400,6 +1405,9 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
                 localTracks={localTracks}
                 recentTracks={plays.recent}
                 onApplyWaveConfig={handleWaveConfigChange}
+                userId={userId}
+                mixSeeds={plays.mixSeeds}
+                onSaveMix={saveMix}
               />
             )}
             {route.view === "library" && <LibraryView playlistsApi={playlistsApi} tracks={collections} onPickFiles={pickFiles} />}
@@ -1410,6 +1418,8 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
                 ownerName={profile.displayName}
                 tracks={collections}
                 playlistsApi={playlistsApi}
+                userId={userId}
+                onSaveMix={saveMix}
                 pinned={config.pinnedPlaylists.includes(route.id)}
                 doubleClickAction={config.doubleClickAction}
                 onTogglePin={() =>

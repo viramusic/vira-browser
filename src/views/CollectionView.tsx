@@ -1,6 +1,7 @@
 import ArtistLink from "@/components/ArtistLink";
 import TrackArt from "@/components/TrackArt";
-import { ArrowDownWideNarrow, Image as ImageIcon, ListMusic, Link2, Pencil, Pin, PinOff, Play, Plus, Search, Shuffle, Trash2, Upload } from "lucide-react";
+import { ArrowDownWideNarrow, Check, Image as ImageIcon, ListMusic, ListPlus, Link2, Pencil, Pin, PinOff, Play, Plus, Search, Shuffle, Trash2, Upload } from "lucide-react";
+import { cachedMixes, type Mix } from "@/lib/mixes";
 import { useMemo, useRef, useState } from "react";
 import type { BuiltInCollection, DoubleClickAction, Track } from "@/types";
 import { cn, formatTime } from "@/lib/utils";
@@ -23,6 +24,8 @@ interface Props {
   onPickFiles: () => void;
   onOpenSearch: () => void;
   onNotice: (message: string) => void;
+  userId: string | null;
+  onSaveMix: (mix: Mix) => Promise<void>;
 }
 
 const BUILT_IN: Record<BuiltInCollection, { name: string; emptyTitle: string; emptyHint: string }> = {
@@ -51,11 +54,16 @@ export default function CollectionView({
   onPickFiles,
   onOpenSearch,
   onNotice,
+  userId,
+  onSaveMix,
 }: Props) {
   const { play, playTracks, queueTracks, currentTrackId, navigate } = useActions();
   const { playlists, loading, update, remove, removeTrack, setPublic } = playlistsApi;
   const builtIn = id in BUILT_IN ? (id as BuiltInCollection) : null;
-  const playlist = builtIn ? null : playlists.find((p) => p.id === id) ?? null;
+  // My Mixes live on this device for a day; they open like a playlist and can be saved as one.
+  const mix = useMemo(() => (id.startsWith("mix:") ? cachedMixes(userId).find((m) => m.id === id) ?? null : null), [id, userId]);
+  const [mixSaved, setMixSaved] = useState<"saving" | "saved" | null>(null);
+  const playlist = builtIn || mix ? null : playlists.find((p) => p.id === id) ?? null;
   const layout = useLayout();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("order");
@@ -63,7 +71,7 @@ export default function CollectionView({
   const [draft, setDraft] = useState({ name: "", description: "", cover: "" });
   const coverRef = useRef<HTMLInputElement>(null);
 
-  const all = builtIn ? tracks[builtIn] : playlist?.tracks;
+  const all = builtIn ? tracks[builtIn] : mix ? mix.tracks : playlist?.tracks;
   const list = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const out = (all ?? []).filter((t) => !needle || `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(needle));
@@ -73,10 +81,15 @@ export default function CollectionView({
   }, [all, query, sort]);
 
   if (!all) {
-    return <p className="p-6 pt-24 text-center text-[14px] text-muted">{loading ? "Loading playlist…" : "This playlist no longer exists."}</p>;
+    return (
+      <p className="p-6 pt-24 text-center text-[14px] text-muted">
+        {id.startsWith("mix:") ? "This mix has been refreshed. Open it again from Home." : loading ? "Loading playlist…" : "This playlist no longer exists."}
+      </p>
+    );
   }
 
-  const name = builtIn ? BUILT_IN[builtIn].name : playlist!.name;
+  const name = builtIn ? BUILT_IN[builtIn].name : mix ? mix.name : playlist!.name;
+  const description = mix ? `Made for you: ${mix.artist} and artists like them. Refreshes every day.` : playlist?.description;
   const empty = all.length === 0;
   const tint = builtIn
     ? `color-mix(in srgb, ${collectionTint(builtIn)} var(--tint), var(--bg-panel))`
@@ -159,13 +172,14 @@ export default function CollectionView({
           {builtIn ? (
             <CollectionArt kind={builtIn} className="w-[140px] shrink-0 rounded-lg overflow-hidden" />
           ) : (
-            <PlaylistArt cover={playlist!.cover} className="w-[140px] shrink-0 rounded-lg" />
+            <PlaylistArt cover={mix ? mix.cover : playlist!.cover} className="w-[140px] shrink-0 rounded-lg" />
           )}
           <div className="min-w-0">
+            {mix && <p className="text-[12px] font-semibold uppercase tracking-wide text-primary/70">Mix</p>}
             <h1 className={layout === "studio" ? "display text-[60px] leading-[1.05] text-primary truncate" : "text-[46px] leading-[1.15] font-bold tracking-[-0.04em] text-primary truncate"}>{name}</h1>
-            {playlist?.description && <p className="text-[13px] text-primary/70 truncate mt-1">{playlist.description}</p>}
+            {description && <p className="text-[13px] text-primary/70 truncate mt-1">{description}</p>}
             <p className="text-[13px] text-primary/75 mt-1">
-              <span className="text-[16px]">{ownerName}</span> · {all.length} {all.length === 1 ? "track" : "tracks"} · {totalTime(all)}
+              <span className="text-[16px]">{mix ? "Vira" : ownerName}</span> · {all.length} {all.length === 1 ? "track" : "tracks"} · {totalTime(all)}
             </p>
           </div>
         </div>
@@ -184,6 +198,24 @@ export default function CollectionView({
               {iconBtn("Share playlist", <Link2 size={15} />, () => setDialog("share"))}
               {iconBtn("Delete playlist", <Trash2 size={15} />, () => setDialog("delete"))}
             </>
+          )}
+          {mix && (
+            <button
+              disabled={!!mixSaved}
+              onClick={() => {
+                setMixSaved("saving");
+                onSaveMix(mix).then(
+                  () => setMixSaved("saved"),
+                  () => {
+                    setMixSaved(null);
+                    onNotice("Couldn't save this mix. Try again.");
+                  },
+                );
+              }}
+              className="btn"
+            >
+              {mixSaved === "saved" ? <Check size={15} /> : <ListPlus size={15} />} {mixSaved === "saved" ? "Saved to Library" : "Save to Library"}
+            </button>
           )}
           {builtIn === "local" && (
             <button onClick={onPickFiles} className="btn">

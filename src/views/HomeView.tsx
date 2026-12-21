@@ -1,5 +1,5 @@
 import ArtistLink from "@/components/ArtistLink";
-﻿import { ChevronLeft, ChevronRight, Play, SlidersHorizontal } from "lucide-react";
+﻿import { Check, ChevronLeft, ChevronRight, ListPlus, Play, SlidersHorizontal } from "lucide-react";
 import TrackArt from "@/components/TrackArt";
 import { useEffect, useRef, useState } from "react";
 import WaveCanvas from "@/components/WaveCanvas";
@@ -15,6 +15,7 @@ import { getOnboardingState, searchJamendoTracks } from "@/lib/viraApi";
 import { getTrendingTracks } from "@/lib/musicApi";
 import { useActions } from "@/lib/actions";
 import { useLayout } from "@/lib/layout";
+import { cachedMixes, loadMixes, type Mix, type MixSeed } from "@/lib/mixes";
 
 interface Props {
   config: AppConfig;
@@ -22,6 +23,10 @@ interface Props {
   localTracks: Track[];
   recentTracks: Track[];
   onApplyWaveConfig: (wave: WaveConfig) => Promise<void>;
+  userId: string | null;
+  mixSeeds: MixSeed[];
+  /** Saves a mix to Library as a playlist; resolves when it's saved. */
+  onSaveMix: (mix: Mix) => Promise<void>;
 }
 
 const styleOptions: Array<{ id: WaveConfig["style"]; label: string }> = [
@@ -128,6 +133,92 @@ function CoverRow({ title, tracks }: { title: Title; tracks: Track[] }) {
   );
 }
 
+/** "My Mixes": a playlist per most-played artist, their songs mixed with similar artists. */
+function MixesRow({ userId, seeds, onSave }: { userId: string | null; seeds: MixSeed[]; onSave: (mix: Mix) => Promise<void> }) {
+  const { playTracks, navigate } = useActions();
+  const studio = useLayout() === "studio";
+  const [mixes, setMixes] = useState<Mix[]>(() => cachedMixes(userId));
+  const [saved, setSaved] = useState<Record<string, "saving" | "saved">>({});
+  // Rebuilt only when the top artists change, not on every play.
+  const artists = seeds.map((s) => s.artist).join("|");
+  const seedsRef = useRef(seeds);
+  seedsRef.current = seeds;
+  useEffect(() => {
+    if (!artists) return;
+    let cancelled = false;
+    void loadMixes(userId, seedsRef.current).then((m) => {
+      if (!cancelled) setMixes(m);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, artists]);
+
+  if (mixes.length === 0) return null;
+  const save = async (mix: Mix) => {
+    setSaved((s) => ({ ...s, [mix.id]: "saving" }));
+    try {
+      await onSave(mix);
+      setSaved((s) => ({ ...s, [mix.id]: "saved" }));
+    } catch {
+      setSaved(({ [mix.id]: _, ...rest }) => rest);
+    }
+  };
+  return (
+    <section className="mt-10">
+      <div className="mb-4 pr-6">
+        <SectionTitle title={["My", "Mixes"]} />
+      </div>
+      <div className="flex gap-6 overflow-x-auto no-scrollbar -ml-1 pl-1 py-1 pr-10">
+        {mixes.map((m) => {
+          const others = [...new Set(m.tracks.map((t) => t.artist).filter((a) => a !== m.artist))].slice(0, 3);
+          return (
+            <div key={m.id} className="group w-[176px] shrink-0">
+              <div role="link" tabIndex={0} onClick={() => navigate({ view: "collection", id: m.id })} onKeyDown={(e) => e.key === "Enter" && navigate({ view: "collection", id: m.id })} aria-label={`Open ${m.name}`} className="block w-full text-left cursor-pointer">
+                <span className={cn("relative block aspect-square overflow-hidden bg-elevated", studio ? "rounded-[8px] shadow-[0_2px_10px_rgba(0,0,0,0.12)]" : "rounded-lg")}>
+                  <TrackArt cover={m.cover} className="w-full h-full" />
+                  <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+                  <span className="absolute left-3 right-3 bottom-3 text-white">
+                    <span className="block text-[11px] font-semibold uppercase tracking-wide opacity-80">Mix</span>
+                    <span className="block text-[18px] font-bold leading-tight truncate">{m.artist}</span>
+                  </span>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      playTracks(m.tracks, 0);
+                    }}
+                    aria-label={`Play ${m.name}`}
+                    className="btn-accent absolute top-2 right-2 w-10 h-10 rounded-full flex items-center justify-center shadow-lg opacity-0 -translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 focus-visible:opacity-100 transition-all"
+                  >
+                    <Play size={16} fill="currentColor" className="ml-0.5" />
+                  </button>
+                </span>
+              </div>
+              <div className="mt-2.5 flex items-start gap-1">
+                <div className="min-w-0 flex-1">
+                  <div className="text-[14px] font-medium text-primary truncate">{m.name}</div>
+                  <div className="mt-0.5 text-[13px] text-muted line-clamp-2">
+                    {others.length ? `With ${others.join(", ")}` : `${m.tracks.length} songs`}
+                  </div>
+                </div>
+                <button
+                  onClick={() => void save(m)}
+                  disabled={!!saved[m.id]}
+                  className="icon-btn shrink-0"
+                  aria-label={saved[m.id] === "saved" ? `${m.name} saved to Library` : `Save ${m.name} as a playlist`}
+                  title={saved[m.id] === "saved" ? "Saved to Library" : "Save as playlist"}
+                >
+                  {saved[m.id] === "saved" ? <Check size={16} className="text-accent" /> : <ListPlus size={16} />}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 /** Morning, afternoon or tonight, by the clock. */
 function partOfDay(): string {
   const h = new Date().getHours();
@@ -139,7 +230,7 @@ function partOfDay(): string {
 const glow = (size: string, at: string, strength: number) =>
   `radial-gradient(${size} at ${at}, color-mix(in srgb, var(--accent-strong) ${strength}%, transparent), transparent)`;
 
-export default function HomeView({ config, isPlaying, localTracks, recentTracks, onApplyWaveConfig }: Props) {
+export default function HomeView({ config, isPlaying, localTracks, recentTracks, onApplyWaveConfig, userId, mixSeeds, onSaveMix }: Props) {
   const { play } = useActions();
   const layout = useLayout();
   const [configureOpen, setConfigureOpen] = useState(false);
@@ -243,6 +334,7 @@ export default function HomeView({ config, isPlaying, localTracks, recentTracks,
               ))}
             </div>
           )}
+          <MixesRow userId={userId} seeds={mixSeeds} onSave={onSaveMix} />
           {forYou?.map((s) => <CoverRow key={s.key} title={s.title} tracks={s.tracks} />)}
           {recentTracks.length > 0 && <CoverRow title={["Recently", "played"]} tracks={recentTracks.slice(0, ROW_SIZE)} />}
 

@@ -109,7 +109,37 @@ export function usePlays(userId: string | null) {
     return [...byArtist.values()].sort((a, b) => b.count - a.count).slice(0, 5);
   }, [plays]);
 
-  return { recent, topTracks, topArtists, record, clear };
+  // The artists played most, each with the songs of theirs played most, for My Mixes.
+  // Songs from the server history count once each, so a new device still gets mixes.
+  const mixSeeds = useMemo(() => {
+    const byArtist = new Map<string, { artist: string; cover: string; plays: number; songs: Map<string, { track: Track; count: number }> }>();
+    const add = (track: Track, count: number) => {
+      const name = (track.artist || "").split(/,| & | feat\.? | ft\.? | x /i)[0].trim();
+      if (!name || /^(unknown artist|local file)$/i.test(name) || /^local[_-]/.test(track.id)) return;
+      const k = name.toLowerCase();
+      let a = byArtist.get(k);
+      if (!a) byArtist.set(k, (a = { artist: name, cover: track.cover, plays: 0, songs: new Map() }));
+      a.plays += count;
+      const sk = songKey(track);
+      const song = a.songs.get(sk);
+      if (song) song.count += count;
+      else a.songs.set(sk, { track, count });
+    };
+    plays.forEach((p) => add(p.track, p.count));
+    remote.forEach((t) => add(t, 1));
+    return [...byArtist.values()]
+      .filter((a) => a.plays >= 2)
+      .sort((a, b) => b.plays - a.plays)
+      .slice(0, 6)
+      .map((a) => ({
+        artist: a.artist,
+        cover: a.cover,
+        plays: a.plays,
+        tracks: [...a.songs.values()].sort((x, y) => y.count - x.count).slice(0, 8).map((s) => s.track),
+      }));
+  }, [plays, remote]);
+
+  return { recent, topTracks, topArtists, mixSeeds, record, clear };
 }
 
 export type PlaysApi = ReturnType<typeof usePlays>;

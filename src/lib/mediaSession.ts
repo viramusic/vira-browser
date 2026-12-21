@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Track } from "@/types";
 import { getTime } from "@/lib/clock";
-import { mediaUrl } from "@/lib/utils";
+import { isTauri, mediaUrl } from "@/lib/utils";
 
 interface Options {
   track: Track | null;
@@ -22,6 +22,31 @@ export function useMediaSession({ track, isPlaying, duration, onPlay, onPause, o
   const live = useRef({ onPlay, onPause, onNext, onPrev, onSeek, duration });
   live.current = { onPlay, onPause, onNext, onPrev, onSeek, duration };
   const supported = typeof navigator !== "undefined" && "mediaSession" in navigator;
+
+  // Windows taskbar: Previous, Play/Pause and Next under the preview when hovering Vira's icon.
+  useEffect(() => {
+    if (!isTauri()) return;
+    let off: (() => void) | undefined;
+    let gone = false;
+    void import("@tauri-apps/api/event").then(({ listen }) =>
+      listen<string>("thumb-button", ({ payload }) => {
+        const l = live.current;
+        if (payload === "prev") l.onPrev();
+        else if (payload === "next") l.onNext();
+        else if (payload === "toggle") (playingRef.current ? l.onPause : l.onPlay)();
+      }).then((u) => (gone ? u() : (off = u))),
+    );
+    return () => {
+      gone = true;
+      off?.();
+    };
+  }, []);
+  const playingRef = useRef(isPlaying);
+  playingRef.current = isPlaying;
+  useEffect(() => {
+    if (!isTauri()) return;
+    void import("@tauri-apps/api/core").then(({ invoke }) => invoke("set_thumb_playing", { playing: isPlaying }).catch(() => {}));
+  }, [isPlaying]);
 
   useEffect(() => {
     if (!supported) return;
