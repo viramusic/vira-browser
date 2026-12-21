@@ -2,7 +2,7 @@ import ArtistAvatar from "@/components/ArtistAvatar";
 import ArtistLink from "@/components/ArtistLink";
 import { useContext } from "react";
 import { ArtistContext } from "@/components/ArtistLink";
-﻿import { CheckCircle2, Clock, LayoutGrid, Link2, List, Loader2, Plus, Search, Upload } from "lucide-react";
+﻿import { CheckCircle2, Clock, LayoutGrid, List, Loader2, Plus, Search, Upload } from "lucide-react";
 import { useMemo, useState, type ComponentType } from "react";
 import type { BuiltInCollection, Track } from "@/types";
 import { cn } from "@/lib/utils";
@@ -35,7 +35,13 @@ type Group = { name: string; artist: string; tracks: Track[] };
 
 const AppleMusicIcon = ({ size = 15 }: { size?: number | string }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M23.994 6.124a9.23 9.23 0 0 0-.215-2.352 3.696 3.696 0 0 0-.746-1.456 3.346 3.346 0 0 0-1.457-.747 9.165 9.165 0 0 0-2.351-.214C18.193 1.308 17.86 1.3 12 1.3s-6.193.008-7.225.055a9.165 9.165 0 0 0-2.351.214 3.346 3.346 0 0 0-1.457.747 3.696 3.696 0 0 0-.746 1.456 9.23 9.23 0 0 0-.215 2.352C-.002 7.156-.01 7.49-.01 13.35s.008 6.193.056 7.225c.022.8.094 1.59.215 2.352.128.543.382 1.04.746 1.457.417.364.914.618 1.457.746.761.121 1.552.193 2.351.215 1.032.047 1.366.055 7.225.055s6.193-.008 7.225-.055a9.165 9.165 0 0 0 2.351-.215 3.346 3.346 0 0 0 1.457-.746 3.696 3.696 0 0 0 .746-1.457 9.23 9.23 0 0 0 .215-2.352c.047-1.032.055-1.366.055-7.225s-.008-6.193-.055-7.225ZM9.557 17.928a2.58 2.58 0 0 1-2.58 2.58 2.58 2.58 0 0 1-2.58-2.58 2.58 2.58 0 0 1 2.058-2.527c.196-.039.398-.053.6-.042V8.82a.61.61 0 0 1 .487-.598l8.278-1.7a.61.61 0 0 1 .733.598v7.814a2.58 2.58 0 0 1-2.58 2.58 2.58 2.58 0 0 1-2.58-2.58 2.58 2.58 0 0 1 2.058-2.527c.196-.039.398-.053.6-.042V7.856l-5.094 1.047v8.996c0 .01 0 .02 0 .029Z"/>
+    <path d="M18.8 2.6v12.6a3.2 3.2 0 1 1-1.8-2.9V7.2L9.6 8.8v9.3a3.2 3.2 0 1 1-1.8-2.9V5.4l11-2.8Z"/>
+  </svg>
+);
+
+const SpotifyIcon = ({ size = 15 }: { size?: number | string }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21Zm4.8 15.2a.7.7 0 0 1-1 .2c-2.6-1.6-5.9-2-9.8-1.1a.7.7 0 1 1-.3-1.4c4.3-1 7.9-.5 10.8 1.3.3.2.4.7.3 1Zm1.3-3a.9.9 0 0 1-1.2.3c-3-1.8-7.5-2.4-11-1.3a.9.9 0 1 1-.5-1.7c4-1.2 9-.6 12.4 1.5.4.2.5.8.3 1.2Zm.1-3.1C14.6 8.5 8.7 8.3 5.3 9.3a1 1 0 1 1-.6-2c3.9-1.2 10.4-1 14.5 1.5a1 1 0 0 1-1 1.8Z"/>
   </svg>
 );
 
@@ -266,7 +272,7 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
         {iconBtn("Import an Apple Music playlist", AppleMusicIcon, () => openDialog("apple", "apple_music"))}
         {iconBtn("Import a SoundCloud playlist", SoundCloudIcon, () => openDialog("apple", "soundcloud"))}
         {iconBtn("Import a YouTube Music playlist", YouTubeMusicIcon, () => openDialog("apple", "youtube_music"))}
-        {iconBtn("Import a Spotify playlist", Link2, () => openDialog("spotify"))}
+        {iconBtn("Import a Spotify playlist", SpotifyIcon, () => openDialog("spotify"))}
         {iconBtn("Add music files", Upload, onPickFiles)}
         <button onClick={() => openDialog("create")} className="btn btn-accent">
           <Plus size={16} /> Create playlist
