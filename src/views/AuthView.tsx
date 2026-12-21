@@ -88,7 +88,8 @@ export default function AuthView({ onAuthenticated }: Props) {
     setOauthLoading(null);
     if (typeof window !== "undefined" && !window.location.search.includes("window=")) {
       const path = mode === "register" ? "/register" : "/login";
-      if (window.location.pathname !== path) window.history.replaceState({}, "", path);
+      // Keep the query and hash: a Google or Discord sign-in returns its token there.
+      if (window.location.pathname !== path) window.history.replaceState({}, "", path + window.location.search + window.location.hash);
     }
   }, [mode]);
 
