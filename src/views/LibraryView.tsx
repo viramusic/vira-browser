@@ -1,5 +1,5 @@
-﻿import { CheckCircle2, Clock, LayoutGrid, Link2, List, Loader2, Music2, Plus, Search, Upload } from "lucide-react";
-import { useMemo, useState } from "react";
+﻿import { CheckCircle2, Clock, LayoutGrid, Link2, List, Loader2, Plus, Search, Upload } from "lucide-react";
+import { useMemo, useState, type ComponentType } from "react";
 import type { BuiltInCollection, Track } from "@/types";
 import { cn } from "@/lib/utils";
 import { useActions } from "@/lib/actions";
@@ -28,6 +28,12 @@ interface Props {
 
 type Entry = { key: string; name: string; sub: string; art: React.ReactNode; round?: boolean; open: () => void };
 type Group = { name: string; artist: string; tracks: Track[] };
+
+const AppleMusicIcon = ({ size = 15 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M23.994 6.124a9.23 9.23 0 0 0-.215-2.352 3.696 3.696 0 0 0-.746-1.456 3.346 3.346 0 0 0-1.457-.747 9.165 9.165 0 0 0-2.351-.214C18.193 1.308 17.86 1.3 12 1.3s-6.193.008-7.225.055a9.165 9.165 0 0 0-2.351.214 3.346 3.346 0 0 0-1.457.747 3.696 3.696 0 0 0-.746 1.456 9.23 9.23 0 0 0-.215 2.352C-.002 7.156-.01 7.49-.01 13.35s.008 6.193.056 7.225c.022.8.094 1.59.215 2.352.128.543.382 1.04.746 1.457.417.364.914.618 1.457.746.761.121 1.552.193 2.351.215 1.032.047 1.366.055 7.225.055s6.193-.008 7.225-.055a9.165 9.165 0 0 0 2.351-.215 3.346 3.346 0 0 0 1.457-.746 3.696 3.696 0 0 0 .746-1.457 9.23 9.23 0 0 0 .215-2.352c.047-1.032.055-1.366.055-7.225s-.008-6.193-.055-7.225ZM9.557 17.928a2.58 2.58 0 0 1-2.58 2.58 2.58 2.58 0 0 1-2.58-2.58 2.58 2.58 0 0 1 2.058-2.527c.196-.039.398-.053.6-.042V8.82a.61.61 0 0 1 .487-.598l8.278-1.7a.61.61 0 0 1 .733.598v7.814a2.58 2.58 0 0 1-2.58 2.58 2.58 2.58 0 0 1-2.58-2.58 2.58 2.58 0 0 1 2.058-2.527c.196-.039.398-.053.6-.042V7.856l-5.094 1.047v8.996c0 .01 0 .02 0 .029Z"/>
+  </svg>
+);
 
 const songs = (n: number) => `${n} ${n === 1 ? "song" : "songs"}`;
 
@@ -201,7 +207,7 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
   };
 
   const creating = dialog === "create";
-  const iconBtn = (label: string, Icon: typeof List, onClick: () => void, pressed?: boolean) => (
+  const iconBtn = (label: string, Icon: ComponentType<{ size?: number | string; className?: string }>, onClick: () => void, pressed?: boolean) => (
     <button
       aria-label={label}
       title={label}
@@ -230,7 +236,7 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
         </div>
         {iconBtn("Grid", LayoutGrid, () => pickLayout("grid"), layout === "grid")}
         {iconBtn("List", List, () => pickLayout("list"), layout === "list")}
-        {iconBtn("Import an Apple Music playlist", Music2, () => openDialog("apple"))}
+        {iconBtn("Import an Apple Music playlist", AppleMusicIcon, () => openDialog("apple"))}
         {iconBtn("Import a Spotify playlist", Link2, () => openDialog("spotify"))}
         {iconBtn("Add music files", Upload, onPickFiles)}
         <button onClick={() => openDialog("create")} className="btn btn-accent">
@@ -341,7 +347,7 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
                 {apple.preview.artwork ? (
                   <img src={apple.preview.artwork} alt="" className="w-full h-full object-cover" />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-muted"><Music2 size={28} /></div>
+                  <div className="w-full h-full flex items-center justify-center text-muted"><AppleMusicIcon size={28} /></div>
                 )}
               </div>
               <div className="min-w-0 flex-1">
