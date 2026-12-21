@@ -264,7 +264,7 @@ export async function removeTrackFromMyPlaylist(playlistId: string, trackId: str
 };
 
 export type AppleMusicPreview = {
-  source: "apple_music";
+  source: "apple_music" | "soundcloud" | "youtube_music";
   url: string;
   playlistId: string;
   storefront: string;
@@ -301,7 +301,7 @@ export async function previewAppleMusicPlaylist(url: string): Promise<AppleMusic
     body: JSON.stringify({ url }),
   });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((json as any)?.error?.message || `Apple Music import failed (${res.status})`);
+  if (!res.ok) throw new Error((json as any)?.error?.message || `Import failed (${res.status})`);
   return json as AppleMusicPreview;
 }
 
@@ -316,7 +316,7 @@ export async function createAppleMusicPlaylist(
   });
   if (!res.ok) {
     const json = await res.json().catch(() => ({}));
-    throw new Error((json as any)?.error?.message || `Apple Music import failed (${res.status})`);
+    throw new Error((json as any)?.error?.message || `Import failed (${res.status})`);
   }
   if (!res.body) throw new Error("Import stream unavailable.");
 

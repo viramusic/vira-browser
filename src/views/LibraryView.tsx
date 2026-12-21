@@ -39,6 +39,25 @@ const AppleMusicIcon = ({ size = 15 }: { size?: number | string }) => (
   </svg>
 );
 
+const SoundCloudIcon = ({ size = 15 }: { size?: number | string }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M1 14.5c0-.3.2-.5.5-.5s.5.2.5.5v3c0 .3-.2.5-.5.5s-.5-.2-.5-.5v-3Zm2.2-1.6c0-.3.2-.5.5-.5s.5.2.5.5v4.7c0 .3-.2.5-.5.5s-.5-.2-.5-.5v-4.7Zm2.2-.9c0-.3.2-.5.5-.5s.5.2.5.5v5.6c0 .3-.2.5-.5.5s-.5-.2-.5-.5V12Zm2.2-1.4c0-.3.2-.5.5-.5s.5.2.5.5v7c0 .3-.2.5-.5.5s-.5-.2-.5-.5v-7Zm2.2-1.9c0-.3.2-.5.5-.5s.5.2.5.5v8.9c0 .3-.2.5-.5.5s-.5-.2-.5-.5V8.7Zm2.2-1.2c0-.4.2-.6.6-.7A6.3 6.3 0 0 1 19 11.6a3.5 3.5 0 1 1 1.5 6.9h-7.4c-.4 0-.7-.3-.7-.7V7.5Z"/>
+  </svg>
+);
+
+const YouTubeMusicIcon = ({ size = 15 }: { size?: number | string }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21Zm0 1.8a8.7 8.7 0 1 1 0 17.4 8.7 8.7 0 0 1 0-17.4Zm0 3a5.7 5.7 0 1 0 0 11.4 5.7 5.7 0 0 0 0-11.4Zm-1.6 2.9 4.7 2.8-4.7 2.8V9.2Z"/>
+  </svg>
+);
+
+type ImportService = "apple_music" | "soundcloud" | "youtube_music";
+const SERVICES: Record<ImportService, { label: string; icon: typeof AppleMusicIcon; placeholder: string }> = {
+  apple_music: { label: "Apple Music", icon: AppleMusicIcon, placeholder: "https://music.apple.com/us/playlist/..." },
+  soundcloud: { label: "SoundCloud", icon: SoundCloudIcon, placeholder: "https://soundcloud.com/artist/sets/..." },
+  youtube_music: { label: "YouTube Music", icon: YouTubeMusicIcon, placeholder: "https://music.youtube.com/playlist?list=..." },
+};
+
 const songs = (n: number) => `${n} ${n === 1 ? "song" : "songs"}`;
 
 function formatMs(ms: number) {
@@ -80,6 +99,8 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [apple, setApple] = useState<AppleImportState>(emptyAppleState);
+  const [service, setService] = useState<ImportService>("apple_music");
+  const svc = SERVICES[service];
 
   // Albums and artists come from songs you keep: liked, on this device, and in playlists.
   const groups = useMemo(() => {
@@ -139,7 +160,8 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
     localStorage.setItem(LAYOUT_KEY, next);
     setLayout(next);
   };
-  const openDialog = (d: "create" | "spotify" | "apple") => {
+  const openDialog = (d: "create" | "spotify" | "apple", service: ImportService = "apple_music") => {
+    setService(service);
     setValue("");
     setError(null);
     setApple(emptyAppleState);
@@ -241,7 +263,9 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
         </div>
         {iconBtn("Grid", LayoutGrid, () => pickLayout("grid"), layout === "grid")}
         {iconBtn("List", List, () => pickLayout("list"), layout === "list")}
-        {iconBtn("Import an Apple Music playlist", AppleMusicIcon, () => openDialog("apple"))}
+        {iconBtn("Import an Apple Music playlist", AppleMusicIcon, () => openDialog("apple", "apple_music"))}
+        {iconBtn("Import a SoundCloud playlist", SoundCloudIcon, () => openDialog("apple", "soundcloud"))}
+        {iconBtn("Import a YouTube Music playlist", YouTubeMusicIcon, () => openDialog("apple", "youtube_music"))}
         {iconBtn("Import a Spotify playlist", Link2, () => openDialog("spotify"))}
         {iconBtn("Add music files", Upload, onPickFiles)}
         <button onClick={() => openDialog("create")} className="btn btn-accent">
@@ -314,10 +338,9 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
       <Modal
         open={dialog === "apple"}
         title={
-          apple.step === "done" ? "Apple Music import complete"
+          apple.step === "done" ? `${svc.label} import complete`
           : apple.step === "importing" ? "Importing playlist"
-          : apple.step === "preview" ? "Import Apple Music playlist"
-          : "Import an Apple Music playlist"
+          : `Import a ${svc.label} playlist`
         }
         onClose={closeDialog}
         wide
@@ -333,10 +356,10 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
               value={apple.url}
               maxLength={500}
               onChange={(e) => setApple((s) => ({ ...s, url: e.target.value, error: null }))}
-              placeholder="https://music.apple.com/us/playlist/..."
+              placeholder={svc.placeholder}
               className="field h-11"
             />
-            <p className="mt-2 text-[12px] text-muted">Paste a public Apple Music playlist link. No Apple account or paid API needed.</p>
+            <p className="mt-2 text-[12px] text-muted">Paste a public {svc.label} playlist link. No account needed. Links from Apple Music, SoundCloud and YouTube Music all work here.</p>
             {apple.error && <p role="alert" className="mt-2 text-[13px] text-danger">{apple.error}</p>}
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={closeDialog} className="btn">Cancel</button>
@@ -352,13 +375,13 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
                 {apple.preview.artwork ? (
                   <img src={apple.preview.artwork} alt="" className="w-full h-full object-cover" />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-muted"><AppleMusicIcon size={28} /></div>
+                  <div className="w-full h-full flex items-center justify-center text-muted"><svc.icon size={28} /></div>
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted mb-1">Apple Music playlist</p>
+                <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted mb-1">{SERVICES[apple.preview.source as ImportService]?.label ?? svc.label} playlist</p>
                 <p className="text-[18px] font-semibold text-primary leading-tight truncate" title={apple.preview.title}>{apple.preview.title}</p>
-                <p className="mt-1 text-[13px] text-muted truncate">By {apple.preview.creator}</p>
+                {apple.preview.creator && <p className="mt-1 text-[13px] text-muted truncate">By {apple.preview.creator}</p>}
                 <div className="mt-2 flex items-center gap-3 text-[12px] text-muted flex-wrap">
                   <span className="inline-flex items-center gap-1"><List size={13} /> {songs(apple.preview.trackCount)}</span>
                   <span className="inline-flex items-center gap-1"><Clock size={13} /> {apple.preview.totalDurationLabel}</span>
@@ -383,7 +406,7 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
                 className="field h-11"
                 placeholder={apple.preview.title}
               />
-              <p className="mt-2 text-[12px] text-muted">The playlist will be created on Vira with creator attribution: {apple.preview.creator}.</p>
+              <p className="mt-2 text-[12px] text-muted">The playlist will be created on Vira{apple.preview.creator ? ` with creator attribution: ${apple.preview.creator}` : ""}.</p>
             </div>
 
             <div className="mt-5">
