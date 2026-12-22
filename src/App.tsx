@@ -218,13 +218,14 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
   configRef.current = config;
 
   const currentTrack = queue[currentIndex] ?? null;
+  const requestSongsRef = useRef<(tracks: Track[]) => void>(() => {});
   // Listen together: "guest" while following someone else's music.
   const roomRoleRef = useRef<"host" | "guest" | null>(null);
   const isGuest = () => roomRoleRef.current === "guest";
   /** Guests don't pick the songs. Says so, and returns true, when that's who is asking. */
   const guestBlocked = useCallback(() => {
     if (!isGuest()) return false;
-    setNotice("The host picks the songs. Leave the room to play your own.");
+    setNotice("The host picks what plays. To add a song, open its menu and choose Add to queue.");
     return true;
   }, []);
   const startAtRef = useRef<{ id: string; at: number } | null>(null);
@@ -816,8 +817,9 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
 
   const playTrack = useCallback(
     async (track: Track, mode?: "play" | "next" | "queue") => {
-      if (guestBlocked()) return;
       const action = mode ?? config.doubleClickAction;
+      if (isGuest() && action !== "play") return requestSongsRef.current([track]);
+      if (guestBlocked()) return;
       const playable: Track = { ...track, queueSource: "manual" };
       if (action === "play") {
         const q = queueRef.current;
@@ -895,7 +897,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
 
   /** Append songs after the ones the user queued, ahead of recommendations. */
   const queueTracks = useCallback((tracks: Track[]) => {
-    if (guestBlocked()) return;
+    if (isGuest()) return requestSongsRef.current(tracks);
     setQueue((prev) => {
       const known = new Set(prev.map((t) => t.id));
       const added = tracks.filter((t) => !known.has(t.id)).map((t) => ({ ...t, queueSource: "manual" as const }));
@@ -903,7 +905,25 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
       const at = rec === -1 ? prev.length : rec;
       return [...prev.slice(0, at), ...added, ...prev.slice(at)];
     });
-  }, [guestBlocked]);
+  }, []);
+
+  /** Songs from friends in the room play after this one, behind any that friends added before. */
+  const addFriendsSongs = useCallback((tracks: Track[]) => {
+    const q = queueRef.current;
+    const cur = q[currentIndexRef.current];
+    const songs = tracks.filter((t, i) => t.id !== cur?.id && tracks.findIndex((o) => o.id === t.id) === i);
+    if (songs.length === 0) return;
+    // A song is in the queue once, so one that's already there moves.
+    const rest = q.filter((t) => !songs.some((s) => s.id === t.id));
+    const index = Math.max(0, cur ? rest.indexOf(cur) : 0);
+    let at = cur ? index + 1 : 0;
+    while (rest[at]?.addedBy) at++;
+    const next = [...rest.slice(0, at), ...songs.map((t) => ({ ...t, queueSource: "manual" as const })), ...rest.slice(at)];
+    queueRef.current = next;
+    currentIndexRef.current = index;
+    setQueue(next);
+    setCurrentIndex(index);
+  }, []);
 
   const toggleLike = useCallback((track: Track) => {
     setLikedMap((prev) => {
@@ -928,6 +948,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
   }, [updateConfig]);
 
   const removeFromQueue = useCallback((index: number) => {
+    if (isGuest()) return setNotice("Only the host can change the queue.");
     if (index === currentIndexRef.current) return;
     setQueue((prev) => {
       if (index < 0 || index >= prev.length) return prev;
@@ -938,6 +959,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
   }, []);
 
   const reorderQueue = useCallback((from: number, to: number) => {
+    if (isGuest()) return setNotice("Only the host can change the queue.");
     setQueue((prev) => {
       if (from === to || from < 0 || to < 0 || from >= prev.length || to >= prev.length) return prev;
       if (from === currentIndexRef.current) return prev;
@@ -954,6 +976,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
   }, []);
 
   const promoteRecommendedToManual = useCallback((index: number) => {
+    if (isGuest()) return setNotice("Only the host can change the queue.");
     setQueue((prev) => {
       if (index < 0 || index >= prev.length) return prev;
       const next = [...prev];
@@ -970,12 +993,14 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
   }, []);
 
   const clearRecommendations = useCallback(() => {
+    if (isGuest()) return setNotice("Only the host can change the queue.");
     const base = queueRef.current.filter((t, i) => i <= currentIndexRef.current || t.queueSource !== "recommended");
     queueRef.current = base;
     setQueue(base);
   }, []);
 
   const refreshRecommendations = useCallback(() => {
+    if (isGuest()) return setNotice("Only the host can change the queue.");
     const cur = queueRef.current[currentIndexRef.current];
     const base = queueRef.current.filter((t, i) => i <= currentIndexRef.current || t.queueSource !== "recommended");
     queueRef.current = base;
@@ -1331,10 +1356,17 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
       setIsPlaying(false);
     },
   });
+  const autoplayOn = config.wave.autoplaySimilar;
+  const comingUp = useMemo(
+    () => queue.slice(currentIndex + 1).filter((t) => autoplayOn || t.queueSource !== "recommended").slice(0, 20),
+    [queue, currentIndex, autoplayOn],
+  );
   const listening = useListenTogether({
     audioRef,
     track: currentTrack,
     next: upNext,
+    upcoming: comingUp,
+    addSongs: addFriendsSongs,
     isPlaying,
     setPlaying: (on) => {
       if (on) devices.allowPlayHere();
@@ -1354,6 +1386,12 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
   });
   const roomRole = listening.room?.role ?? null;
   roomRoleRef.current = roomRole;
+  requestSongsRef.current = (tracks) => void listening.request(tracks);
+  // Guests see the host's queue instead of their own.
+  const roomQueue = useMemo(
+    () => (roomRole === "guest" && listening.room ? [...(currentTrack ? [currentTrack] : []), ...listening.room.upcoming] : null),
+    [roomRole, listening.room, currentTrack],
+  );
   useEffect(() => {
     if (roomRole) setVideoStreams(null);
   }, [roomRole]);
@@ -1420,8 +1458,8 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
     miniPlayer: miniOn,
     listeners: listening.room?.people.length ?? 0,
     onListenTogether: () => setListenOpen(true),
-    queue: queue,
-    currentIndex: currentIndex,
+    queue: roomQueue ?? queue,
+    currentIndex: roomQueue ? 0 : currentIndex,
     liked: !!(currentTrack && likedMap[currentTrack.id]),
     smartQueue: config.wave.smartQueue ?? true,
     autoplay: config.wave.autoplaySimilar,
@@ -1667,6 +1705,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
           onStart={listening.start}
           onJoin={listening.join}
           onLeave={listening.leave}
+          onSetOpen={listening.setOpen}
           onClose={() => setListenOpen(false)}
         />
       )}

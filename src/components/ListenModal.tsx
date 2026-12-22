@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, Loader2, Users } from "lucide-react";
 import { Backdrop } from "@/components/Modal";
+import Toggle from "@/components/Toggle";
+import TrackArt from "@/components/TrackArt";
 import { linkFor } from "@/lib/share";
 import { peekRoom, type Room, type RoomInvite } from "@/lib/listen";
 
@@ -12,10 +14,11 @@ interface Props {
   /** Resolves with the reason if it couldn't be joined. */
   onJoin: (code: string) => Promise<string | null>;
   onLeave: () => void;
+  onSetOpen: (open: boolean) => void;
   onClose: () => void;
 }
 
-export default function ListenModal({ room, invite, onStart, onJoin, onLeave, onClose }: Props) {
+export default function ListenModal({ room, invite, onStart, onJoin, onLeave, onSetOpen, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -62,7 +65,7 @@ export default function ListenModal({ room, invite, onStart, onJoin, onLeave, on
   const title = joining ? (info ? `Listen with ${info.host}` : "Listen together") : room?.role === "guest" ? `Listening with ${room.host}` : "Listen together";
   return (
     <Backdrop onClose={onClose} label="Listen together" className="items-center justify-center p-6">
-      <div className="w-full max-w-[400px] rounded-2xl bg-surface p-5 shadow-dialog animate-scale-in">
+      <div className="w-full max-w-[400px] max-h-full overflow-y-auto rounded-2xl bg-surface p-5 shadow-dialog animate-scale-in">
         <div className="flex items-center gap-3">
           <Users size={20} className="text-accent shrink-0" />
           <h2 className="text-[17px] font-semibold tracking-[-0.02em] truncate">{title}</h2>
@@ -79,7 +82,7 @@ export default function ListenModal({ room, invite, onStart, onJoin, onLeave, on
                 </span>
               </div>
             )}
-            {!error && <p className="text-[13px] text-muted mt-3">You'll hear what they hear, at the same time. They pick the songs.</p>}
+            {!error && <p className="text-[13px] text-muted mt-3">You'll hear what they hear, at the same time. You can add songs to their queue.</p>}
           </>
         ) : room ? (
           <>
@@ -102,9 +105,35 @@ export default function ListenModal({ room, invite, onStart, onJoin, onLeave, on
                 </li>
               ))}
             </ul>
+            {room.role === "host" ? (
+              <div className="flex items-center justify-between gap-3 mt-4 text-[13px]">
+                Friends can add songs
+                <Toggle checked={room.open} onChange={onSetOpen} label="Friends can add songs" />
+              </div>
+            ) : (
+              <p className="text-[12px] text-muted mt-4">
+                {room.open ? "To add a song, open its menu and choose Add to queue." : `${room.host} is picking the songs.`}
+              </p>
+            )}
+            {room.upcoming.length > 0 && (
+              <>
+                <div className="text-[12px] text-muted mt-4 mb-1.5">Up next</div>
+                <ul className="max-h-[184px] overflow-y-auto space-y-1.5">
+                  {room.upcoming.map((t) => (
+                    <li key={t.id} className="flex items-center gap-2.5">
+                      <TrackArt cover={t.cover} className="w-9 h-9 rounded-md shrink-0" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] truncate">{t.title}</span>
+                        <span className="block text-[12px] text-muted truncate">{t.artist}{t.addedBy ? ` · added by ${t.addedBy}` : ""}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </>
         ) : (
-          <p className="text-[13px] text-muted mt-3">Send friends a link and they'll hear what you're playing, at the same time. You pick the songs. They need a free Vira account, and it works in the browser too.</p>
+          <p className="text-[13px] text-muted mt-3">Send friends a link and they'll hear what you're playing, at the same time. They can add songs to your queue. They need a free Vira account, and it works in the browser too.</p>
         )}
 
         {error && <p role="alert" className="text-[13px] text-danger mt-3">{error}</p>}

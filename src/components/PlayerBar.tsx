@@ -221,6 +221,7 @@ export default function PlayerBar({
             </div>
             <div className="text-[11px] text-muted truncate flex items-center gap-1.5">
               <span className="truncate"><ArtistLink name={t.artist} /></span>
+              {t.addedBy && <span className="shrink-0 max-w-[120px] truncate">· added by {t.addedBy}</span>}
               {opts.recommended && (
                 <span className="shrink-0 px-1.5 py-0.5 rounded text-[10px] text-accent bg-accent-soft">Auto</span>
               )}

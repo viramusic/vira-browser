@@ -25,6 +25,7 @@ export interface Track {
   provider?: string;
   isrc?: string; // the recording's ID, used to find its exact lyrics
   queueSource?: QueueSource;
+  addedBy?: string; // who added it, while listening together
   recommendedFromId?: string;
   rowId?: string; // playlist row id on the server, needed to remove the track
 }
