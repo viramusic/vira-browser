@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 /** December 1 to January 6: when the Christmas theme shows, if it's turned on in Settings. */
 export function isHolidaySeason(now = new Date()): boolean {
@@ -8,31 +8,38 @@ export function isHolidaySeason(now = new Date()): boolean {
 
 const BULBS = ["#ff4d5e", "#ffd25a", "#3ddc84", "#5ab0ff"];
 
-/** A string of fairy lights hanging along the top of the window. */
+const onResize = (change: () => void) => {
+  window.addEventListener("resize", change);
+  return () => window.removeEventListener("resize", change);
+};
+
+/** A string of fairy lights along the top, drawn to the window's real width so the bulbs keep their shape. */
 function Lights({ still }: { still: boolean }) {
-  const count = 28;
+  const width = useSyncExternalStore(onResize, () => window.innerWidth, () => 0);
+  const count = Math.max(1, Math.round(width / 38));
+  const step = width / count;
+  // Tells the page how much room to leave, so the lights never hang over text.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--lights", "20px");
+    return () => void root.style.removeProperty("--lights");
+  }, []);
   return (
-    <svg
-      aria-hidden="true"
-      className="holiday-lights pointer-events-none fixed inset-x-0 top-0 z-[75] h-[28px] w-full"
-      viewBox={`0 0 ${count * 40} 28`}
-      preserveAspectRatio="none"
-    >
+    <svg aria-hidden="true" className="holiday-lights pointer-events-none fixed left-0 top-[env(safe-area-inset-top)] z-[75] overflow-visible" width={width} height={20}>
       <path
-        d={Array.from({ length: count }, (_, i) => `${i === 0 ? "M" : ""}${i * 40} 2 Q ${i * 40 + 20} 12 ${i * 40 + 40} 2`).join(" ")}
+        d={`M0 1 ${Array.from({ length: count }, (_, i) => `Q${(i + 0.5) * step} 11 ${(i + 1) * step} 1`).join(" ")}`}
         fill="none"
         stroke="currentColor"
-        strokeOpacity="0.35"
+        strokeOpacity="0.45"
         strokeWidth="1.2"
-        vectorEffect="non-scaling-stroke"
       />
       {Array.from({ length: count }, (_, i) => (
         <ellipse
           key={i}
-          cx={i * 40 + 20}
-          cy={14}
-          rx={4.2}
-          ry={6}
+          cx={(i + 0.5) * step}
+          cy={11}
+          rx={3}
+          ry={4.5}
           fill={BULBS[i % BULBS.length]}
           className={still ? undefined : "holiday-bulb"}
           style={{ animationDelay: `${(i * 0.37) % 2.4}s` }}

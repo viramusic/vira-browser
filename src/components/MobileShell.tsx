@@ -72,8 +72,8 @@ export default function MobileShell({ layout, route, overlay, initial, avatar, p
   );
 
   return (
-    // Added to the home screen, iPhone draws the app under the clock, so the top leaves room for it.
-    <div className="h-full w-full bg-app text-primary flex flex-col overflow-hidden pt-[env(safe-area-inset-top)]">
+    // Added to the home screen, iPhone draws the app under the clock, so the top leaves room for it, and for the Christmas lights.
+    <div className="h-full w-full bg-app text-primary flex flex-col overflow-hidden pt-[calc(env(safe-area-inset-top)+var(--lights,0px))]">
       <main className={cn("flex-1 min-h-0 overflow-hidden bg-panel relative", float && "m-2 mb-1 rounded-[22px] shadow-soft")}>{children}</main>
 
       {banner && <div className="shrink-0 px-2 pt-1.5">{banner}</div>}
