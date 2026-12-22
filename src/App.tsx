@@ -27,6 +27,8 @@ import { findVideo, getVideoStreams, prepareVideo, type VideoStreams } from "@/l
 import { linkFor, linkFromAddress, loadSharedPlaylist, loadSharedTrack, parseLink, shareId, type SharedPlaylist } from "@/lib/share";
 import { startEngine } from "@/lib/media";
 import { useDevicePlayback } from "@/lib/devices";
+import { savedRoom, useListenTogether } from "@/lib/listen";
+import ListenModal from "@/components/ListenModal";
 import { getTime, onTime, setTime as setCurrentTime } from "@/lib/clock";
 import { pickSimilar } from "@/lib/similar";
 import { applyThemeToDocument, applyThemeWithWipe } from "@/lib/theme";
@@ -216,6 +218,15 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
   configRef.current = config;
 
   const currentTrack = queue[currentIndex] ?? null;
+  // Listen together: "guest" while following someone else's music.
+  const roomRoleRef = useRef<"host" | "guest" | null>(null);
+  const isGuest = () => roomRoleRef.current === "guest";
+  /** Guests don't pick the songs. Says so, and returns true, when that's who is asking. */
+  const guestBlocked = useCallback(() => {
+    if (!isGuest()) return false;
+    setNotice("The host picks the songs. Leave the room to play your own.");
+    return true;
+  }, []);
   const startAtRef = useRef<{ id: string; at: number } | null>(null);
 
   // Music video of the current song: its id once found, and its streams while it's being watched.
@@ -339,6 +350,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
   }, []);
 
   const enqueueSimilarTracks = useCallback(async (seed: Track, autoAdvance: boolean) => {
+    if (isGuest()) return; // the host's queue is the one that counts
     const key = `${seed.id}__${seed.title}__${seed.artist}`.toLowerCase();
     if (autofillKeyRef.current === key) {
       if (autoAdvance && autofillBusyRef.current) advanceWhenFilledRef.current = true;
@@ -349,7 +361,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
     advanceWhenFilledRef.current = autoAdvance;
 
     const pool = await getSimilarTracks(seed).catch(() => [] as Track[]);
-    if (autofillKeyRef.current !== key) return; // another song took over meanwhile
+    if (autofillKeyRef.current !== key || isGuest()) return; // another song took over meanwhile
     const advance = advanceWhenFilledRef.current;
     autofillBusyRef.current = false;
     advanceWhenFilledRef.current = false;
@@ -375,6 +387,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
   const advanceNextTrackRef = useRef<(reason: "ended" | "error" | "manual") => void>(() => {});
 
   const advanceNextTrack = useCallback((reason: "ended" | "error" | "manual") => {
+    if (isGuest()) return; // the next song comes from the host
     const q = queueRef.current;
     const idx = currentIndexRef.current;
     const rep = repeatRef.current;
@@ -426,6 +439,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
   const skipBrokenRef = useRef(() => {});
   skipBrokenRef.current = () => {
     const broken = queueRef.current[currentIndexRef.current];
+    if (isGuest()) return setNotice(`Couldn't play “${broken?.title}” here. You'll be back in on the next song.`);
     const title = broken?.title;
     if (++failedInARowRef.current >= 3) {
       failedInARowRef.current = 0;
@@ -498,6 +512,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
 
   /** Whether a song follows the current one, by the same rules advanceNextTrack uses. */
   const hasNextTrack = () => {
+    if (isGuest()) return false;
     const q = queueRef.current;
     const next = currentIndexRef.current + 1;
     if (next < q.length && (configRef.current.wave.autoplaySimilar || q[next].queueSource !== "recommended")) return true;
@@ -717,6 +732,8 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
 
   const toggleVideo = async () => {
     if (activeVideo) return setVideoStreams(null);
+    // A video's timing differs from its song's, so it can't stay in step.
+    if (roomRoleRef.current) return setNotice("Music videos are off while you listen together.");
     if (!currentTrack || videoMatch?.trackId !== currentTrack.id) return;
     const trackId = currentTrack.id;
     setVideoLoading(true);
@@ -791,15 +808,15 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
   }, [currentTrack, isPlaying, currentIndex, recordPlay, startedTrackId]);
 
   const playTrackAt = useCallback((index: number) => {
+    if (guestBlocked()) return;
     setCurrentIndex(index);
     setCurrentTime(0);
     setIsPlaying(true);
-  }, []);
-
-
+  }, [guestBlocked]);
 
   const playTrack = useCallback(
     async (track: Track, mode?: "play" | "next" | "queue") => {
+      if (guestBlocked()) return;
       const action = mode ?? config.doubleClickAction;
       const playable: Track = { ...track, queueSource: "manual" };
       if (action === "play") {
@@ -861,10 +878,11 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
         return next;
       });
     },
-    [config.doubleClickAction, currentIndex, resetAutofill],
+    [config.doubleClickAction, currentIndex, resetAutofill, guestBlocked],
   );
 
   const playTracks = useCallback(async (tracks: Track[], startIndex = 0) => {
+    if (guestBlocked()) return;
     const list = tracks.filter(Boolean).map((t) => ({ ...t, queueSource: "manual" as const }));
     if (list.length === 0) return;
     const safeIndex = Math.max(0, Math.min(startIndex, list.length - 1));
@@ -873,10 +891,11 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
     setCurrentIndex(safeIndex);
     setCurrentTime(0);
     setIsPlaying(true);
-  }, [resetAutofill]);
+  }, [resetAutofill, guestBlocked]);
 
   /** Append songs after the ones the user queued, ahead of recommendations. */
   const queueTracks = useCallback((tracks: Track[]) => {
+    if (guestBlocked()) return;
     setQueue((prev) => {
       const known = new Set(prev.map((t) => t.id));
       const added = tracks.filter((t) => !known.has(t.id)).map((t) => ({ ...t, queueSource: "manual" as const }));
@@ -884,7 +903,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
       const at = rec === -1 ? prev.length : rec;
       return [...prev.slice(0, at), ...added, ...prev.slice(at)];
     });
-  }, []);
+  }, [guestBlocked]);
 
   const toggleLike = useCallback((track: Track) => {
     setLikedMap((prev) => {
@@ -973,6 +992,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
   }, []);
 
   const nextTrack = useCallback(() => {
+    if (guestBlocked()) return;
     const q = queueRef.current;
     const idx = currentIndexRef.current;
     if (q.length === 0) return;
@@ -1001,9 +1021,10 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
       void enqueueSimilarTracks(cur, true);
       return;
     }
-  }, [shuffle, enqueueSimilarTracks]);
+  }, [shuffle, enqueueSimilarTracks, guestBlocked]);
 
   const prevTrack = useCallback(() => {
+    if (guestBlocked()) return;
     const restart = getTime() > 3;
     setCurrentTime(0);
     if (restart) {
@@ -1018,13 +1039,14 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
       if (prev >= 0) return prev;
       return repeat === "all" ? queue.length - 1 : 0;
     });
-  }, [queue.length, shuffle, repeat]);
+  }, [queue.length, shuffle, repeat, guestBlocked]);
 
   const seek = useCallback((time: number) => {
+    if (guestBlocked()) return;
     const audio = audioRef.current;
     if (audio && audio.src) audio.currentTime = time;
     setCurrentTime(time);
-  }, []);
+  }, [guestBlocked]);
 
   useMediaSession({
     track: currentTrack ?? null,
@@ -1055,12 +1077,18 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
   const [sharedPlaylist, setSharedPlaylist] = useState<SharedPlaylist | null>(null);
   const openLinkRef = useRef<(url: string) => Promise<void>>(async () => {});
   const openedLinkRef = useRef(false);
+  /** The Listen together window: closed, open, or open on a room someone was invited to. */
+  const [listenOpen, setListenOpen] = useState<boolean | { invite: string }>(() => {
+    const saved = savedRoom();
+    return saved?.role === "guest" ? { invite: saved.code } : false;
+  });
   openLinkRef.current = async (url) => {
     const link = parseLink(url);
     if (!link) return setNotice("That link doesn't work in Vira.");
     openedLinkRef.current = true; // a song opened from a link wins over picking up the last one
     try {
       if (link.type === "track") await playTrack(await loadSharedTrack(link.id), "play");
+      else if (link.type === "listen") setListenOpen({ invite: link.id });
       else setSharedPlaylist(await loadSharedPlaylist(link.id));
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Couldn't open that link.");
@@ -1303,6 +1331,32 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
       setIsPlaying(false);
     },
   });
+  const listening = useListenTogether({
+    audioRef,
+    track: currentTrack,
+    next: upNext,
+    isPlaying,
+    setPlaying: (on) => {
+      if (on) devices.allowPlayHere();
+      setIsPlaying(on);
+    },
+    show: (track, at, playing) => {
+      if (playing) devices.allowPlayHere();
+      resetAutofill();
+      startAtRef.current = { id: track.id, at };
+      setQueue([track]);
+      setCurrentIndex(0);
+      setCurrentTime(at);
+      setIsPlaying(playing);
+    },
+    prepare: (track) => void resolvePlayableSource(track),
+    notify: setNotice,
+  });
+  const roomRole = listening.room?.role ?? null;
+  roomRoleRef.current = roomRole;
+  useEffect(() => {
+    if (roomRole) setVideoStreams(null);
+  }, [roomRole]);
   const playHere = useCallback(
     (track: Track, at: number) => {
       devices.allowPlayHere();
@@ -1364,6 +1418,8 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
     showQueue: showQueue,
     showLyrics: showLyrics,
     miniPlayer: miniOn,
+    listeners: listening.room?.people.length ?? 0,
+    onListenTogether: () => setListenOpen(true),
     queue: queue,
     currentIndex: currentIndex,
     liked: !!(currentTrack && likedMap[currentTrack.id]),
@@ -1462,7 +1518,7 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
   const layout = config.layout;
   const isPhone = useIsPhone();
   // "Listening on Desktop app" with a Play here button, while another device plays and this one doesn't.
-  const remoteBanner = devices.remote && !isPlaying && !devices.askSwitch ? (
+  const remoteBanner = devices.remote && !isPlaying && !devices.askSwitch && roomRole !== "guest" ? (
     <div role="status" className={cn(isPhone ? "flex w-full" : "fixed z-[94] bottom-[136px] left-1/2 -translate-x-1/2 flex", "items-center gap-3 rounded-xl bg-[#1b1b1e] text-white text-[13px] pl-2 pr-2 py-2 shadow-lg max-w-[min(560px,calc(100vw-32px))]")}>
           {devices.remote.track.cover ? <img src={devices.remote.track.cover} alt="" className="w-9 h-9 rounded-md object-cover shrink-0" /> : <MonitorSpeaker size={18} className="mx-2 shrink-0" />}
           <span className="min-w-0 flex-1">
@@ -1604,6 +1660,16 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
         />
       )}
       {!isPhone && remoteBanner}
+      {listenOpen && (
+        <ListenModal
+          room={listening.room}
+          invite={typeof listenOpen === "object" ? listenOpen.invite : null}
+          onStart={listening.start}
+          onJoin={listening.join}
+          onLeave={listening.leave}
+          onClose={() => setListenOpen(false)}
+        />
+      )}
       {devices.askSwitch && (
         <Backdrop onClose={devices.dismissSwitch} label="Switch device" className="items-center justify-center p-6">
           <div className="w-full max-w-[380px] rounded-2xl bg-surface p-5 shadow-dialog animate-scale-in">

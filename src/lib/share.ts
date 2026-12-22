@@ -5,22 +5,22 @@ import { apiFetch, mapSavedPlaylistToUi, mapTrack, type SavedPlaylist } from "@/
 const LINK_BASE = ((import.meta as any).env?.VITE_VIRA_LINK_BASE || "https://link.vira.wtf").replace(/\/+$/, "");
 
 // A track is a YouTube id, or "mc." and a Monochrome id with ":" written as ".".
-const IDS = { track: /^(?:[\w-]{11}|mc\.[\w.-]{8,80})$/, playlist: /^[a-z0-9]{20,40}$/ };
-export type SharedLink = { type: "track" | "playlist"; id: string };
+const IDS = { track: /^(?:[\w-]{11}|mc\.[\w.-]{8,80})$/, playlist: /^[a-z0-9]{20,40}$/, listen: /^[a-z0-9]{16}$/ };
+export type SharedLink = { type: "track" | "playlist" | "listen"; id: string };
 
 export const linkFor = ({ type, id }: SharedLink) => `${LINK_BASE}/${type}?id=${encodeURIComponent(id)}`;
 
 /** open.vira.wtf/track?id=… (the web player's own address for a shared link) as a vira:// link, or null. */
 export function linkFromAddress(loc: { pathname: string; search: string }): string | null {
   const type = loc.pathname.replace(/\/+$/, "").slice(1);
-  if (type !== "track" && type !== "playlist") return null;
+  if (type !== "track" && type !== "playlist" && type !== "listen") return null;
   const id = new URLSearchParams(loc.search).get("id");
   return id ? `vira://${type}?id=${id}` : null;
 }
 
-/** Links can come from anywhere, so accept only the two known kinds with a well-formed id. */
+/** Links can come from anywhere, so accept only the known kinds with a well-formed id. */
 export function parseLink(url: string): SharedLink | null {
-  const m = url.match(/^vira:\/\/(track|playlist)\/?\?id=([\w.-]+)$/);
+  const m = url.match(/^vira:\/\/(track|playlist|listen)\/?\?id=([\w.-]+)$/);
   if (!m) return null;
   const type = m[1] as SharedLink["type"];
   return IDS[type].test(m[2]) ? { type, id: m[2] } : null;

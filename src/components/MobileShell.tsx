@@ -9,6 +9,7 @@ import Avatar from "@/components/Avatar";
 import TrackArt from "@/components/TrackArt";
 import { GearIcon, HomeIcon, LibraryIcon, SearchIcon } from "@/components/Icons";
 import type PlayerBar from "@/components/PlayerBar";
+import { ListenIcon } from "@/components/PlayerBar";
 import type { ComponentProps } from "react";
 
 const PHONE = "(max-width: 767px)";
@@ -86,6 +87,9 @@ export default function MobileShell({ layout, route, overlay, initial, avatar, p
                 <span className="block text-[13px] font-semibold truncate">{track.title}</span>
                 <span className="block text-[12px] text-muted truncate"><ArtistLink photo name={track.artist} /></span>
               </span>
+            </button>
+            <button onClick={player.onListenTogether} aria-label="Listen together" className={cn("icon-btn h-10 min-w-[36px] shrink-0", player.listeners > 0 ? "text-accent" : "text-muted")}>
+              <ListenIcon size={19} count={player.listeners} />
             </button>
             <button onClick={player.onTogglePlay} aria-label={isPlaying ? "Pause" : "Play"} className="icon-btn w-10 h-10 shrink-0">
               {isPlaying ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}

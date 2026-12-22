@@ -42,16 +42,18 @@ function parseLrc(lrc: string): LyricLine[] {
 }
 
 // lrc.red asks every app to say who it is. A browser can't set User-Agent, so this goes in X-Client-ID.
+// lrclib has its own name for it, and browsers block the request if it's sent any other header.
 const CLIENT_ID = "Vira (https://vira.wtf; support@vira.wtf)";
+const sayWho = (url: string): Record<string, string> => ({ [url.startsWith("https://lrclib.net/") ? "Lrclib-Client" : "X-Client-ID"]: CLIENT_ID });
 
-async function fetchJson<T>(url: string, headers?: Record<string, string>): Promise<T> {
-  const res = await fetch(url, { headers: { "X-Client-ID": CLIENT_ID, ...(headers || {}) } });
+async function fetchJson<T>(url: string): Promise<T> {
+  const res = await fetch(url, { headers: sayWho(url) });
   if (!res.ok) throw new Error(`Lyrics request failed: ${res.status}`);
   return (await res.json()) as T;
 }
 
 async function fetchText(url: string): Promise<string | null> {
-  const res = await fetch(url, { headers: { "X-Client-ID": CLIENT_ID } });
+  const res = await fetch(url, { headers: sayWho(url) });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Lyrics request failed: ${res.status}`);
   return await res.text();

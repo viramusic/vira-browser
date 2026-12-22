@@ -22,6 +22,7 @@ import ArtistLink from "@/components/ArtistLink";
   PictureInPicture2,
   Clapperboard,
   Loader2,
+  Users,
 } from "lucide-react";
 import { openTrackMenu } from "@/components/TrackMenu";
 import { useTime } from "@/lib/clock";
@@ -41,6 +42,9 @@ interface Props {
   showQueue: boolean;
   showLyrics: boolean;
   miniPlayer: boolean;
+  /** People in the listening room, or 0 when not in one. */
+  listeners: number;
+  onListenTogether: () => void;
   video: "none" | "available" | "loading" | "on";
   queue: Track[];
   currentIndex: number;
@@ -71,6 +75,14 @@ interface Props {
   /** "float" draws it as a rounded bar hovering over the page. */
   variant?: "bar" | "float" | "lcd";
 }
+
+/** Friends, with how many are in the room. */
+export const ListenIcon = ({ size, count }: { size: number; count: number }) => (
+  <span className="inline-flex items-center gap-1">
+    <Users size={size} />
+    {count > 0 && <span className="text-[11px] font-semibold tabular-nums leading-none">{count}</span>}
+  </span>
+);
 
 /** On its own, so that only this redraws as the song plays. */
 function Progress({ duration, onSeek }: { duration: number; onSeek: (time: number) => void }) {
@@ -146,6 +158,8 @@ export default function PlayerBar({
   onToggleQueue,
   onToggleLyrics,
   onToggleMiniPlayer,
+  listeners,
+  onListenTogether,
   onToggleVideo,
   onPrepareVideo,
   onPlayFromQueue,
@@ -421,6 +435,7 @@ export default function PlayerBar({
               video === "loading" ? () => {} : onToggleVideo,
               video === "loading" ? <Loader2 size={16} className="animate-spin" /> : <Clapperboard size={16} />,
             )}
+          {iconBtn("Listen together", listeners > 0, onListenTogether, <ListenIcon size={16} count={listeners} />)}
           {iconBtn("Mini player", miniPlayer, onToggleMiniPlayer, <PictureInPicture2 size={16} />)}
           {iconBtn("Lyrics", showLyrics, onToggleLyrics, <Mic2 size={16} />)}
           {iconBtn("Queue", showQueue, onToggleQueue, <ListMusic size={16} />)}
@@ -559,6 +574,18 @@ export default function PlayerBar({
             {video === "loading" ? <Loader2 size={18} className="animate-spin" /> : <Clapperboard size={18} />}
           </button>
         )}
+        <button
+          aria-label="Listen together"
+          aria-pressed={listeners > 0}
+          onClick={onListenTogether}
+          className={cn(
+            "p-2 rounded-md transition-colors",
+            listeners > 0 ? "text-accent bg-accent-soft" : "text-muted hover:text-primary",
+          )}
+          title="Listen together"
+        >
+          <ListenIcon size={18} count={listeners} />
+        </button>
         <button
           aria-label="Mini player"
           aria-pressed={miniPlayer}

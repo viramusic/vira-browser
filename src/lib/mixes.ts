@@ -1,5 +1,5 @@
 import type { Track } from "@/types";
-import { getSimilarTracks, searchJamendoTracks } from "@/lib/viraApi";
+import { apiFetch, getSimilarTracks, searchJamendoTracks } from "@/lib/viraApi";
 import { songKey } from "@/lib/similar";
 
 /** One of the person's most-played artists, with the songs of theirs they play most. */
@@ -8,6 +8,7 @@ export type MixSeed = { artist: string; cover: string; plays: number; tracks: Tr
 export type Mix = { id: string; name: string; artist: string; cover: string; tracks: Track[]; builtAt: number };
 
 const MIX_SIZE = 30;
+const MAX_MIXES = 6;
 const KEEP_MS = 24 * 3600_000; // a mix stays the same for a day, then is made fresh
 
 const local = /^local[_-]/;
@@ -88,13 +89,53 @@ export function saveMixes(userId: string | null, mixes: Mix[]) {
   }
 }
 
-/** Fresh mixes for these artists, reusing any made today. */
-export async function loadMixes(userId: string | null, seeds: MixSeed[]): Promise<Mix[]> {
-  const cached = cachedMixes(userId);
-  const mixes = await Promise.all(
-    seeds.map((s) => cached.find((m) => m.artist === s.artist) ?? buildMix(s).catch(() => null)),
-  );
-  const ready = mixes.filter((m): m is Mix => !!m && m.tracks.length >= 5);
-  saveMixes(userId, ready);
-  return ready;
+const build = async (seeds: MixSeed[]) =>
+  (await Promise.all(seeds.map((s) => buildMix(s).catch(() => null)))).filter((m): m is Mix => !!m && m.tracks.length >= 5);
+
+/** Made and kept on this device only: when signed out, or when the server can't be reached. */
+async function localMixes(userId: string | null, seeds: MixSeed[]): Promise<Mix[]> {
+  const kept = cachedMixes(userId).filter((m) => seeds.length === 0 || seeds.some((s) => s.artist === m.artist));
+  const fresh = await build(seeds.filter((s) => !kept.some((m) => m.artist === s.artist)));
+  return [...kept, ...fresh].slice(0, MAX_MIXES);
+}
+
+/** The account's mixes for today. The first device to open Vira makes them; the others get the same ones. */
+async function accountMixes(): Promise<Mix[]> {
+  const { mixes, seeds } = await apiFetch<{ mixes: Mix[]; seeds: MixSeed[] }>("/api/v1/me/mixes");
+  const missing = seeds.filter((s) => !mixes.some((m) => m.artist.toLowerCase() === s.artist.toLowerCase())).slice(0, MAX_MIXES - mixes.length);
+  if (missing.length === 0) return mixes;
+  const made = await build(missing);
+  if (made.length === 0) return mixes;
+  const body = {
+    mixes: made.map((m) => ({
+      artist: m.artist,
+      cover: m.cover,
+      tracks: m.tracks.map(({ id, title, artist, album, duration, cover, provider, sourceUrl, isrc }) => ({ id, title, artist, album, duration, cover, provider, sourceUrl, isrc })),
+    })),
+  };
+  const saved = await apiFetch<{ mixes: Mix[] }>("/api/v1/me/mixes", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return saved.mixes;
+}
+
+const loading = new Map<string, Promise<Mix[]>>();
+
+/** Today's mixes: from the account when signed in, so every device shows the same ones. */
+export function loadMixes(userId: string | null, seeds: MixSeed[]): Promise<Mix[]> {
+  const key = `${userId ?? "guest"}|${seeds.map((s) => s.artist).join("|")}`;
+  let job = loading.get(key);
+  if (!job) {
+    job = (userId ? accountMixes().catch(() => localMixes(userId, seeds)) : localMixes(userId, seeds))
+      .then((mixes) => {
+        // Kept here too, so they show at once next time and a mix's page can open.
+        saveMixes(userId, mixes);
+        return mixes;
+      })
+      .finally(() => loading.delete(key));
+    loading.set(key, job);
+  }
+  return job;
 }

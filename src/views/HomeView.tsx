@@ -139,12 +139,12 @@ function MixesRow({ userId, seeds, onSave }: { userId: string | null; seeds: Mix
   const studio = useLayout() === "studio";
   const [mixes, setMixes] = useState<Mix[]>(() => cachedMixes(userId));
   const [saved, setSaved] = useState<Record<string, "saving" | "saved">>({});
-  // Rebuilt only when the top artists change, not on every play.
+  // Checked again when the top artists change, not on every play.
   const artists = seeds.map((s) => s.artist).join("|");
   const seedsRef = useRef(seeds);
   seedsRef.current = seeds;
   useEffect(() => {
-    if (!artists) return;
+    if (!artists && !userId) return;
     let cancelled = false;
     void loadMixes(userId, seedsRef.current).then((m) => {
       if (!cancelled) setMixes(m);
