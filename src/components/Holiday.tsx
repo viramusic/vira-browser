@@ -6,7 +6,20 @@ export function isHolidaySeason(now = new Date()): boolean {
   return m === 11 || (m === 0 && now.getDate() <= 6);
 }
 
+/** Snow falls slowly enough that 20 pictures a second look smooth. */
+const FRAME_MS = 1000 / 20 - 4;
 const BULBS = ["#ff4d5e", "#ffd25a", "#3ddc84", "#5ab0ff"];
+
+/** False while another window is in front, when nothing here needs to move. */
+const onFocus = (change: () => void) => {
+  window.addEventListener("focus", change);
+  window.addEventListener("blur", change);
+  return () => {
+    window.removeEventListener("focus", change);
+    window.removeEventListener("blur", change);
+  };
+};
+const useFocused = () => useSyncExternalStore(onFocus, () => document.hasFocus());
 
 const onResize = (change: () => void) => {
   window.addEventListener("resize", change);
@@ -34,40 +47,41 @@ function Lights({ still }: { still: boolean }) {
         strokeWidth="1.2"
       />
       {Array.from({ length: count }, (_, i) => (
-        <ellipse
+        // Delays are whole animation steps, so all the bulbs redraw together, five times a second.
+        <g
           key={i}
-          cx={(i + 0.5) * step}
-          cy={11}
-          rx={3}
-          ry={4.5}
           fill={BULBS[i % BULBS.length]}
           className={still ? undefined : "holiday-bulb"}
-          style={{ animationDelay: `${(i * 0.37) % 2.4}s` }}
-        />
+          style={{ animationDelay: `${-((i * 5) % 12) * 0.2}s` }}
+        >
+          <ellipse cx={(i + 0.5) * step} cy={11} rx={5.5} ry={7} opacity={0.22} />
+          <ellipse cx={(i + 0.5) * step} cy={11} rx={3} ry={4.5} />
+        </g>
       ))}
     </svg>
   );
 }
 
 /** Gently falling snow, drawn on one canvas. Light snow on dark themes, soft blue-grey on light ones. */
-function Snow() {
+function Snow({ still }: { still: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const stillRef = useRef(still);
+  stillRef.current = still;
+  const startRef = useRef(() => {});
+  useEffect(() => startRef.current(), [still]);
   useEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
     let w = 0;
     let h = 0;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const resize = () => {
       w = canvas.clientWidth;
       h = canvas.clientHeight;
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      canvas.width = w;
+      canvas.height = h;
     };
     resize();
-    window.addEventListener("resize", resize);
     // About one flake per 14,000 square pixels: noticeable, never busy.
     const flakes = Array.from({ length: Math.round((w * h) / 14000) + 20 }, () => ({
       x: Math.random() * w,
@@ -78,9 +92,7 @@ function Snow() {
     }));
     let frame = 0;
     let last = performance.now();
-    const tick = (now: number) => {
-      const dt = Math.min((now - last) / 16.7, 3);
-      last = now;
+    const draw = (dt: number) => {
       const dark = document.documentElement.dataset.theme === "dark";
       ctx.clearRect(0, 0, w, h);
       ctx.fillStyle = dark ? "rgba(255,255,255,0.8)" : "rgba(120,145,185,0.45)";
@@ -97,22 +109,32 @@ function Snow() {
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
       }
       ctx.fill();
+    };
+    const tick = (now: number) => {
+      if (stillRef.current || document.hidden) return;
+      frame = requestAnimationFrame(tick);
+      if (now - last < FRAME_MS) return;
+      draw(Math.min((now - last) / 16.7, 6));
+      last = now;
+    };
+    const start = () => {
+      cancelAnimationFrame(frame);
+      last = performance.now();
+      draw(0);
       frame = requestAnimationFrame(tick);
     };
-    // Hidden windows don't need snow.
-    const onVisible = () => {
-      cancelAnimationFrame(frame);
-      if (!document.hidden) {
-        last = performance.now();
-        frame = requestAnimationFrame(tick);
-      }
+    const onSize = () => {
+      resize();
+      start();
     };
-    document.addEventListener("visibilitychange", onVisible);
-    frame = requestAnimationFrame(tick);
+    window.addEventListener("resize", onSize);
+    document.addEventListener("visibilitychange", start);
+    startRef.current = start;
+    start();
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("resize", resize);
-      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("resize", onSize);
+      document.removeEventListener("visibilitychange", start);
     };
   }, []);
   return <canvas ref={ref} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[75] h-full w-full" />;
@@ -120,10 +142,11 @@ function Snow() {
 
 /** The Christmas theme: snow and fairy lights over whichever layout and theme is picked. */
 export default function Holiday({ reducedMotion }: { reducedMotion: boolean }) {
+  const focused = useFocused();
   return (
     <>
-      {!reducedMotion && <Snow />}
-      <Lights still={reducedMotion} />
+      {!reducedMotion && <Snow still={!focused} />}
+      <Lights still={reducedMotion || !focused} />
     </>
   );
 }

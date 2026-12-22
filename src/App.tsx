@@ -25,7 +25,8 @@ import AuthView from "@/views/AuthView";
 import OnboardingView from "@/views/OnboardingView";
 import { findVideo, getVideoStreams, prepareVideo, type VideoStreams } from "@/lib/video";
 import { linkFor, linkFromAddress, loadSharedPlaylist, loadSharedTrack, parseLink, shareId, type SharedPlaylist } from "@/lib/share";
-import { startEngine } from "@/lib/media";
+import { soundOf } from "@/lib/media";
+import { matchingVideo } from "@/lib/videoMatch";
 import { useDevicePlayback } from "@/lib/devices";
 import { savedRoom, useListenTogether } from "@/lib/listen";
 import ListenModal from "@/components/ListenModal";
@@ -335,13 +336,15 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
       if (!res.ok) return undefined;
       const json = await res.json() as any;
       const url = json?.url || json?.track?.playbackUrl || json?.resolved?.url;
-      return typeof url === "string" && /^(https?:\/|\/api\/)/.test(url) ? mediaUrl(url) : undefined;
+      if (typeof url === "string" && /^(https?:\/|\/api\/)/.test(url)) return mediaUrl(url);
+      // YouTube refuses the server but not this PC, so the app plays the video the server found.
+      const videoId = matchingVideo(track, json?.lavalink?.info);
+      return videoId ? await soundOf(videoId, Boolean(resolveRetryRef.current[track.id])) : undefined;
     } catch (err) {
       console.warn("[Vira] Couldn't get a link for", track.title, err);
       return undefined;
     }
   }, []);
-  useEffect(startEngine, []);
 
   /** Forget recommendations that are still loading; the song they were for is no longer relevant. */
   const resetAutofill = useCallback(() => {
