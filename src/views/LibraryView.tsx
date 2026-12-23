@@ -346,7 +346,7 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
         title={
           apple.step === "done" ? `${svc.label} import complete`
           : apple.step === "importing" ? "Importing playlist"
-          : `Import a ${svc.label} playlist`
+          : `Import ${/^[AEIOU]/.test(svc.label) ? "an" : "a"} ${svc.label} playlist`
         }
         onClose={closeDialog}
         wide
