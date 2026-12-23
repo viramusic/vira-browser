@@ -43,7 +43,7 @@ export default function VideoPanel({ track, videoUrl, audioRef, onError, onClose
   }, [audioRef]);
 
   return (
-    <div className="absolute inset-0 z-20 bg-black overflow-hidden animate-fade-in">
+    <div className="vira-video-screen absolute inset-0 z-20 bg-black overflow-hidden animate-fade-in">
       <video
         ref={ref}
         src={videoUrl}

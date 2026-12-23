@@ -55,7 +55,7 @@ export function Backdrop({
 
   return createPortal(
     <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} className={cn("fixed inset-0 z-50 flex outline-none", className)}>
-      <div className={cn("absolute inset-0 bg-black/25 animate-fade-in", blur && "backdrop-blur-[6px]")} onClick={onClose} />
+      <div className={cn("vira-backdrop", "absolute inset-0 bg-black/25 animate-fade-in", blur && "backdrop-blur-[6px]")} onClick={onClose} />
       {children}
     </div>,
     document.body,
@@ -80,7 +80,7 @@ export default function Modal({
     <Backdrop onClose={onClose} label={title} className="items-center justify-center p-6">
       <div
         className={cn(
-          "relative w-full max-h-full overflow-y-auto bg-modal rounded-2xl shadow-dialog animate-scale-in p-5",
+          "vira-dialog relative w-full max-h-full overflow-y-auto bg-modal rounded-2xl shadow-dialog animate-scale-in p-5",
           wide ? "max-w-[640px]" : "max-w-[460px]",
         )}
       >

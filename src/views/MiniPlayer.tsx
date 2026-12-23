@@ -5,6 +5,7 @@ import { connectMini, type MiniCommand, type MiniState } from "@/lib/miniPlayer"
 import { showMainWindow } from "@/lib/tauri";
 import { applyThemeToDocument } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { applyCustomLayout, useCustomLayout } from "@/lib/customLayout";
 
 /** The small always-on-top window. It only shows state and sends commands to the main window. */
 export default function MiniPlayer() {
@@ -26,6 +27,10 @@ export default function MiniPlayer() {
     if (theme && accent) applyThemeToDocument(theme, accent);
   }, [theme, accent]);
 
+  // The mini player is its own window, so it puts the custom layout on itself.
+  const custom = useCustomLayout();
+  useEffect(() => applyCustomLayout(custom.on ? custom.css : null, custom.picture), [custom]);
+
   const track = state?.track ?? null;
   const duration = state?.duration ?? 0;
   const time = Math.min(state?.currentTime ?? 0, duration);
@@ -39,13 +44,13 @@ export default function MiniPlayer() {
       <div
         data-tauri-drag-region
         style={{ opacity: state?.opacity ?? 1 }}
-        className="group relative h-full w-full rounded-2xl bg-panel border border-[color:var(--border-strong)] overflow-hidden flex items-center gap-3 px-2.5 pb-3"
+        className="vira-mini group relative h-full w-full rounded-2xl bg-panel border border-[color:var(--border-strong)] overflow-hidden flex items-center gap-3 px-2.5 pb-3"
       >
-        <TrackArt cover={track?.cover} className="w-14 h-14 rounded-lg shrink-0 pointer-events-none" />
+        <TrackArt cover={track?.cover} className="vira-mini-cover w-14 h-14 rounded-lg shrink-0 pointer-events-none" />
         <div data-tauri-drag-region className="min-w-0 flex-1">
-          <div className="pointer-events-none text-[13px] font-medium text-primary truncate">{track?.title ?? "Nothing playing"}</div>
-          <div className="pointer-events-none text-[12px] text-muted truncate">{track?.artist ?? "Pick a song in Vira"}</div>
-          <div className="flex items-center gap-0.5 mt-0.5 -ml-1.5">
+          <div className="vira-mini-title pointer-events-none text-[13px] font-medium text-primary truncate">{track?.title ?? "Nothing playing"}</div>
+          <div className="vira-mini-artist pointer-events-none text-[12px] text-muted truncate">{track?.artist ?? "Pick a song in Vira"}</div>
+          <div className="vira-mini-controls flex items-center gap-0.5 mt-0.5 -ml-1.5">
             <button aria-label="Previous" disabled={!track} onClick={() => send({ type: "prev" })} className={cn(button, "w-7 h-7")}>
               <SkipBack size={14} fill="currentColor" />
             </button>

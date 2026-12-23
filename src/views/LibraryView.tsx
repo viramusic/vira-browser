@@ -255,8 +255,8 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
   const applePct = apple.progress.total > 0 ? Math.round((apple.progress.completed / apple.progress.total) * 100) : 0;
 
   return (
-    <div className="h-full overflow-y-auto p-6">
-      <div className="flex items-center gap-2 flex-wrap">
+    <div className="vira-library h-full overflow-y-auto p-6">
+      <div className="vira-library-tools flex items-center gap-2 flex-wrap">
         {FILTERS.map((f) => (
           <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)} className={cn("btn", filter === f && "btn-accent")}>
             {f}
@@ -288,19 +288,19 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
               : `${filter} show up here once you like songs or add them to a playlist.`}
         </p>
       ) : layout === "grid" ? (
-        <div className="mt-6 grid gap-6 grid-cols-[repeat(auto-fill,minmax(176px,1fr))] max-md:grid-cols-2 max-md:gap-4">
+        <div className="vira-library-grid mt-6 grid gap-6 grid-cols-[repeat(auto-fill,minmax(176px,1fr))] max-md:grid-cols-2 max-md:gap-4">
           {entries.map((e) => (
             <button key={e.key} onClick={e.open} className="vira-card group text-left min-w-0 rounded-lg">
               <span className={cn("vira-card-cover block overflow-hidden transition-[filter] group-hover:brightness-95", e.round ? "rounded-full" : "rounded-lg")}>{e.art}</span>
-              <span className="block mt-2.5 text-[14px] font-medium text-primary truncate">{e.name}</span>
-              <span className="block mt-1 text-[13px] text-muted truncate">{e.sub}</span>
+              <span className="vira-card-title block mt-2.5 text-[14px] font-medium text-primary truncate">{e.name}</span>
+              <span className="vira-card-artist block mt-1 text-[13px] text-muted truncate">{e.sub}</span>
             </button>
           ))}
         </div>
       ) : (
-        <div className="mt-5 -mx-2">
+        <div className="vira-library-list mt-5 -mx-2">
           {entries.map((e) => (
-            <button key={e.key} onClick={e.open} className="w-full flex items-center gap-4 p-2 rounded-xl hover:bg-hover text-left">
+            <button key={e.key} onClick={e.open} className="vira-library-item w-full flex items-center gap-4 p-2 rounded-xl hover:bg-hover text-left">
               <span className={cn("block w-12 h-12 shrink-0 overflow-hidden", e.round ? "rounded-full" : "rounded-lg")}>{e.art}</span>
               <span className="min-w-0">
                 <span className="block text-[14px] font-medium text-primary truncate">{e.name}</span>

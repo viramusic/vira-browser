@@ -154,7 +154,7 @@ export default function ProfileModal({ profile, plays, pinnedPlaylists, nowPlayi
         e.stopPropagation();
         if (dragging !== m) move(dragging, true, m);
       }}
-      className={cn("group break-inside-avoid mb-3 rounded-xl bg-modal p-3 cursor-grab", dragging === m && "opacity-40")}
+      className={cn("vira-profile-card group break-inside-avoid mb-3 rounded-xl bg-modal p-3 cursor-grab", dragging === m && "opacity-40")}
     >
       <div className="flex items-center justify-between mb-2.5">
         <h3 className="text-[17px] font-semibold tracking-[-0.02em] text-primary/80">{TITLES[m]}</h3>
@@ -181,7 +181,7 @@ export default function ProfileModal({ profile, plays, pinnedPlaylists, nowPlayi
 
   return (
     <Backdrop onClose={onClose} label="Your profile" blur={false} className="items-center justify-center p-6">
-      <div className="relative w-full max-w-[820px] max-h-[86vh] overflow-y-auto rounded-2xl bg-surface p-5 shadow-dialog animate-scale-in">
+      <div className="vira-profile relative w-full max-w-[820px] max-h-[86vh] overflow-y-auto rounded-2xl bg-surface p-5 shadow-dialog animate-scale-in">
         <div className="flex items-start gap-4">
           <div className="shrink-0 flex flex-col items-center gap-1">
             <button

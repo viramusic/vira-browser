@@ -128,7 +128,7 @@ export default function SyncedLyrics({ lines, isPlaying, scrollRef, onSeek }: Pr
           key={`${i}-${line.time}`}
           onClick={() => seekTo(line.time)}
           aria-current={i === active ? "true" : undefined}
-          className={cn(
+          className={cn("vira-lyrics-line", 
             "group block w-full rounded-lg focus:outline-none focus-visible:ring-2",
             layout === "classic"
               ? "text-left py-2 px-2 -mx-2 focus-visible:ring-white/30"
@@ -137,14 +137,14 @@ export default function SyncedLyrics({ lines, isPlaying, scrollRef, onSeek }: Pr
         >
           {/* Every line is laid out at full size and scaled down, so a line change never moves the others. */}
           <span
-            className={cn(
-              layout === "classic" && "block origin-left text-white font-semibold tracking-[-0.02em] leading-[1.25] text-[30px] md:text-[42px]",
+            className={cn("vira-lyrics-words", 
+              layout === "classic" && "block origin-left font-bold tracking-[-0.035em] leading-[1.15] text-[30px] md:text-[42px]",
               layout === "studio" && "display block origin-center leading-[1.15] text-[34px] md:text-[48px]",
               layout === "float" && "block origin-center font-bold tracking-[-0.03em] leading-[1.2] text-[30px] md:text-[42px]",
               "transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
               i === active
                 ? cn("scale-100 opacity-100", layout === "studio" && "italic text-accent", layout === "float" && "text-accent")
-                : cn("scale-[0.82] group-hover:opacity-60", layout !== "classic" && "text-primary"),
+                : cn("scale-[0.82] group-hover:opacity-60", "text-primary"),
               i < active && "opacity-35",
               i > active && "opacity-25",
             )}

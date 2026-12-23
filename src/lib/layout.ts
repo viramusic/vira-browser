@@ -5,6 +5,6 @@ import type { LayoutId } from "@/types";
 export const LayoutContext = createContext<LayoutId>("classic");
 export const useLayout = () => useContext(LayoutContext);
 
-export function applyLayoutToDocument(layout: LayoutId): void {
+export function applyLayoutToDocument(layout: LayoutId | "scratch"): void {
     document.documentElement.dataset.layout = layout;
 }

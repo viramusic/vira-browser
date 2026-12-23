@@ -415,3 +415,39 @@ export function passwordStrength(password: string): {
     }
     return { ok: true, message: "Password strength looks good." };
 }
+
+/** The reset link was used already, or is too old. */
+export class LinkExpiredError extends Error {}
+
+async function post(path: string, body: unknown): Promise<any> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).catch(() => {
+    throw new Error("Vira can't be reached. Check your connection and try again.");
+  });
+  const json = await res.json().catch(() => ({}));
+  if (res.ok) return json;
+  const message = json?.error?.message || "Something went wrong. Try again.";
+  throw json?.error?.code === "LINK_EXPIRED" ? new LinkExpiredError(message) : new Error(message);
+}
+
+/** Emails a link for choosing a new password. Returns where they read that email, if we know. */
+export const requestPasswordReset = (email: string): Promise<Inbox | null> => post("/auth/forgot", { email }).then((r) => r.inbox ?? null);
+
+/** The token from a link in the reset email. Those open in the browser. */
+export function resetTokenFromAddress(): string | null {
+  if (isTauri() || window.location.pathname !== "/reset") return null;
+  return new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "";
+}
+
+/** Whose password the link is for. Throws when the link doesn't work any more. */
+export const checkResetToken = (token: string): Promise<string> => post("/auth/reset/check", { token }).then((r) => r.email);
+
+export async function resetPassword(token: string, password: string): Promise<AuthUser> {
+  const json = await post("/auth/reset", { token, password });
+  const user = normalizeUser(json.user);
+  await setSession({ token: json.token, user, expiresAt: json.expiresAt ?? null });
+  return user;
+}

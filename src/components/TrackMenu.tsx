@@ -37,7 +37,7 @@ export default function TrackMenu({ track, remove, className }: { track: Track; 
         show({ track, remove, left: r.right - WIDTH, top: r.bottom + 4, above: r.top - 4, opener: e.currentTarget });
       }}
       onDoubleClick={(e) => e.stopPropagation()}
-      className={cn("icon-btn w-7 shrink-0", className)}
+      className={cn("vira-song-menu", "icon-btn w-7 shrink-0", className)}
     >
       <MoreVertical size={16} />
     </button>
@@ -111,7 +111,7 @@ export function TrackMenuHost() {
     <button
       key={key}
       role="menuitem"
-      className={cn(item, danger && "text-[color:var(--danger)]")}
+      className={cn("vira-menu-item", item, danger && "text-[color:var(--danger)]")}
       onClick={() => {
         run();
         setMenu(null);
@@ -127,7 +127,7 @@ export function TrackMenuHost() {
       role="menu"
       aria-label={`Actions for ${track.title}`}
       tabIndex={-1}
-      className="pop fixed z-[90] p-1.5 max-h-[60vh] overflow-y-auto outline-none animate-fade-in"
+      className="vira-menu pop fixed z-[90] p-1.5 max-h-[60vh] overflow-y-auto outline-none animate-fade-in"
       style={{ width: WIDTH }}
       onContextMenu={(e) => e.preventDefault()}
     >

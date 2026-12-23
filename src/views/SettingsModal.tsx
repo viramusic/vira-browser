@@ -111,14 +111,14 @@ function Card({ title, children }: { title?: string; children: React.ReactNode }
   return (
     <section className="mb-7">
       {title && <h3 className="text-[14px] font-semibold mb-2.5 ml-0.5">{title}</h3>}
-      <div className="rounded-xl bg-surface px-4 py-1.5">{children}</div>
+      <div className="vira-settings-card rounded-xl bg-surface px-4 py-1.5">{children}</div>
     </section>
   );
 }
 
 function Row({ label, hint, children }: { label: string; hint: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-6 min-h-[58px] py-2 max-md:flex-col max-md:items-stretch max-md:gap-2.5">
+    <div className="vira-settings-row flex items-center justify-between gap-6 min-h-[58px] py-2 max-md:flex-col max-md:items-stretch max-md:gap-2.5">
       <div className="min-w-0">
         <div className="text-[14px] font-medium text-primary">{label}</div>
         <div className="text-[12px] text-muted mt-0.5">{hint}</div>
@@ -257,8 +257,8 @@ export default function SettingsModal(props: Props) {
 
   return (
     <Backdrop onClose={onClose} label="Settings" className="items-center justify-center p-6 max-md:p-0">
-      <div className="relative w-full max-w-[940px] h-full max-h-[700px] rounded-[20px] bg-app p-2 flex shadow-dialog animate-scale-in max-md:max-h-none max-md:rounded-none max-md:flex-col max-md:p-0">
-        <div className="w-[230px] shrink-0 flex flex-col pr-2 min-h-0 max-md:w-full max-md:pr-0 max-md:pt-2 max-md:border-b max-md:border-[color:var(--border-subtle)]">
+      <div className="vira-settings relative w-full max-w-[940px] h-full max-h-[700px] rounded-[20px] bg-app p-2 flex shadow-dialog animate-scale-in max-md:max-h-none max-md:rounded-none max-md:flex-col max-md:p-0">
+        <div className="vira-settings-menu w-[230px] shrink-0 flex flex-col pr-2 min-h-0 max-md:w-full max-md:pr-0 max-md:pt-2 max-md:border-b max-md:border-[color:var(--border-subtle)]">
           <div className="relative shrink-0 max-md:hidden">
             <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search settings…" aria-label="Search settings" className="field pl-9 bg-elevated-2" />
@@ -410,7 +410,7 @@ export default function SettingsModal(props: Props) {
           {section === "appearance" && (
             <>
               <Card>
-                <Row label="Layout" hint="How the app is arranged. Classic is the original.">
+                <Row label="Layout" hint="How the app is arranged. Pick Custom to build your own.">
                   <Segmented
                     label="Layout"
                     value={custom.on && !isPhone ? "custom" : config.layout}
@@ -471,8 +471,8 @@ export default function SettingsModal(props: Props) {
                   <Toggle checked={config.reducedMotion} onChange={(v) => onUpdateConfig({ reducedMotion: v })} label="Reduced motion" />
                 </Row>
               </Card>
-              <Card title="Sidebar">
-                <Row label="Recently played" hint="Show the shortcut in the sidebar.">
+              <Card title="Playlists">
+                <Row label="Recently played" hint="Show it with your playlists.">
                   <Toggle checked={sidebar.showRecent} onChange={(v) => onUpdateConfig({ sidebar: { ...sidebar, showRecent: v } })} label="Show recently played" />
                 </Row>
                 <Row label="On this device" hint="Show the shortcut to your music files.">

@@ -79,7 +79,7 @@ export default function SearchOverlay({ recentSearches, onRecentSearchesChange, 
 
   return (
     <Backdrop onClose={onClose} label="Search" blur={false} className="items-start justify-center px-6 pt-[58px] pb-24">
-      <div className="relative w-full max-w-[660px] max-h-full flex flex-col pop animate-scale-in overflow-hidden">
+      <div className="vira-search relative w-full max-w-[660px] max-h-full flex flex-col pop animate-scale-in overflow-hidden">
         <div className="relative shrink-0">
           <Search size={18} className="absolute left-5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
@@ -91,7 +91,7 @@ export default function SearchOverlay({ recentSearches, onRecentSearchesChange, 
             }}
             placeholder="Search"
             aria-label="Search songs, artists and playlists"
-            className="w-full h-[54px] pl-[52px] pr-12 text-[16px] text-primary placeholder:text-muted"
+            className="vira-search-field w-full h-[54px] pl-[52px] pr-12 text-[16px] text-primary placeholder:text-muted"
           />
           {query && (
             <button
@@ -128,14 +128,14 @@ export default function SearchOverlay({ recentSearches, onRecentSearchesChange, 
 
         {q && (
           <>
-            <div className="shrink-0 flex gap-2 px-4 pb-2">
+            <div className="vira-search-filters shrink-0 flex gap-2 px-4 pb-2">
               {FILTERS.map((f) => (
                 <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)} className={cn("btn", filter === f && "btn-accent")}>
                   {f}
                 </button>
               ))}
             </div>
-            <div className="flex-1 min-h-0 overflow-y-auto px-2 pb-3">
+            <div className="vira-search-results flex-1 min-h-0 overflow-y-auto px-2 pb-3">
               {show("Playlists") && lists.length > 0 && (
                 <>
                   <h3 className={heading}>Your playlists</h3>

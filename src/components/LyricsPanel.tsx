@@ -24,10 +24,16 @@ type LoadState =
   | { status: "error"; message: string }
   | { status: "ready"; data: LyricsResult | null };
 
+/** Classic's lyrics are always dark: a deep shade of the accent, with the words in a light one. */
+const DARK_ACCENT = {
+  "--text-primary": "color-mix(in srgb, var(--accent) 72%, white)",
+  "--text-muted": "color-mix(in srgb, var(--accent) 45%, #a5a5ae)",
+  "--bg-surface": "color-mix(in srgb, var(--accent) 16%, transparent)",
+  "--hover": "color-mix(in srgb, var(--accent) 16%, transparent)",
+} as React.CSSProperties;
+
 export default function LyricsPanel({ track, isPlaying, started = true, onSeek, onClose }: Props) {
   const layout = useLayout();
-  // Classic draws light text on a dark backdrop; the other layouts follow the theme.
-  const dark = layout === "classic";
   const [state, setState] = useState<LoadState>({ status: "idle" });
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -60,29 +66,27 @@ export default function LyricsPanel({ track, isPlaying, started = true, onSeek, 
     scrollRef.current?.scrollTo({ top: 0 });
   }, [track?.id]);
 
-  const strong = dark ? "text-white/85" : "text-primary";
-  const soft = dark ? "text-white/40" : "text-muted";
-  const chip = dark ? "bg-white/[0.06] border border-white/[0.08]" : "bg-surface border border-subtle";
+  const strong = "text-primary";
+  const soft = "text-muted";
+  const chip = "bg-surface border border-subtle";
   const big = layout === "studio" ? "display text-[34px] md:text-[44px]" : "text-[26px] md:text-[34px] font-semibold tracking-[-0.02em]";
 
   return (
-    <div className="vira-lyrics absolute inset-0 z-20 overflow-hidden animate-fade-in">
+    <div className="vira-lyrics absolute inset-0 z-20 overflow-hidden text-primary animate-fade-in" style={layout === "classic" ? DARK_ACCENT : undefined}>
       {/* Background */}
       {layout === "classic" && (
-        <div className="absolute inset-0 bg-[#0a0a0c]">
-          {track?.cover && <SoftCover url={smallCover(track.cover)} />}
-          <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/40 to-[#0a0a0c]/95" />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.06),transparent_60%)]" />
+        <div className="absolute inset-0 bg-app">
+          <div className="vira-lyrics-background absolute inset-0 md:left-6 md:right-6 md:top-1 md:bottom-3 md:rounded-2xl" style={{ background: "linear-gradient(160deg, color-mix(in srgb, var(--accent) 24%, #0c0c0f), color-mix(in srgb, var(--accent) 9%, #0c0c0f) 70%)" }} />
         </div>
       )}
       {layout === "studio" && (
-        <div className="absolute inset-0 bg-panel">
+        <div className="vira-lyrics-background absolute inset-0 bg-panel">
           {track?.cover && <div className="absolute inset-0 opacity-50"><SoftCover url={smallCover(track.cover)} /></div>}
           <div className="absolute inset-0" style={{ background: "linear-gradient(90deg, color-mix(in srgb, var(--bg-panel) 35%, transparent), color-mix(in srgb, var(--bg-panel) 85%, transparent) 60%)" }} />
         </div>
       )}
       {layout === "float" && (
-        <div className="absolute inset-0 bg-app">
+        <div className="vira-lyrics-background absolute inset-0 bg-app">
           <div
             className="absolute inset-0"
             style={{
@@ -96,32 +100,23 @@ export default function LyricsPanel({ track, isPlaying, started = true, onSeek, 
       <div className={cn("relative z-10 h-full flex", layout === "studio" ? "flex-row" : "flex-col")}>
         {/* Header */}
         {layout === "classic" && (
-          <div className="flex items-center justify-between px-8 pt-6 pb-2 shrink-0">
-            <div className="min-w-0">
-              <p className="text-[11px] uppercase tracking-[0.18em] text-white/45 font-medium">Lyrics</p>
-              <div className="mt-1 text-[14px] text-white/80 truncate">
-                {track ? (
-                  <>
-                    <span className="font-medium text-white">{track.title}</span>
-                    <span className="text-white/40 mx-2">·</span>
-                    <span className="text-white/65"><ArtistLink name={track.artist} /></span>
-                  </>
-                ) : (
-                  "No track playing"
-                )}
-              </div>
+          <div className="vira-lyrics-header flex items-center gap-4 px-14 max-md:px-5 pt-6 shrink-0">
+            <div className="min-w-0 flex-1 text-[14px] truncate">
+              {track ? (
+                <>
+                  <span className="font-semibold">{track.title}</span> <span className="opacity-70"><ArtistLink name={track.artist} /></span>
+                </>
+              ) : (
+                "No song playing"
+              )}
             </div>
-            <button
-              onClick={onClose}
-              className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.08] text-white/80 flex items-center justify-center transition-colors"
-              aria-label="Close lyrics"
-            >
-              <X size={16} />
+            <button onClick={onClose} className="icon-btn w-9 h-9" aria-label="Close lyrics">
+              <X size={18} />
             </button>
           </div>
         )}
         {layout === "studio" && (
-          <div className="relative w-[42%] max-w-[520px] shrink-0 flex flex-col items-center justify-center px-10 py-8">
+          <div className="vira-lyrics-header relative w-[42%] max-w-[520px] shrink-0 flex flex-col items-center justify-center px-10 py-8">
             <button onClick={onClose} className="icon-btn absolute left-5 top-5" aria-label="Close lyrics">
               <X size={16} />
             </button>
@@ -138,7 +133,7 @@ export default function LyricsPanel({ track, isPlaying, started = true, onSeek, 
           </div>
         )}
         {layout === "float" && (
-          <div className="relative flex flex-col items-center pt-6 pb-1 shrink-0">
+          <div className="vira-lyrics-header relative flex flex-col items-center pt-6 pb-1 shrink-0">
             <button onClick={onClose} className="icon-btn rounded-full absolute right-5 top-5" aria-label="Close lyrics">
               <X size={16} />
             </button>
@@ -157,28 +152,28 @@ export default function LyricsPanel({ track, isPlaying, started = true, onSeek, 
         {/* Content */}
         <div
           ref={scrollRef}
-          className="flex-1 min-h-0 min-w-0 overflow-y-auto no-scrollbar px-8 md:px-16 lg:px-24 py-10"
+          className="vira-lyrics-text flex-1 min-h-0 min-w-0 overflow-y-auto no-scrollbar px-8 md:px-16 lg:px-24 py-10 md:mb-4"
           style={{ maskImage: "linear-gradient(transparent, #000 10%, #000 82%, transparent)" }}
         >
           <div className={cn("mx-auto", layout === "classic" ? "max-w-[980px]" : "max-w-[760px]")}>
-            {!track && <EmptyLyrics message="Play a song to see lyrics." dark={dark} big={big} />}
+            {!track && <EmptyLyrics message="Play a song to see lyrics." big={big} />}
 
             {track && state.status === "loading" && (
               <div className="py-24 flex flex-col items-center justify-center text-center">
-                <Loader2 size={28} className={cn("animate-spin mb-4", dark ? "text-white/50" : "text-muted")} />
-                <p className={cn("text-[18px] font-medium", dark ? "text-white/70" : "text-primary")}>Loading lyrics…</p>
-                <p className={cn("text-[13px] mt-2", dark ? "text-white/35" : "text-muted")}>Fetching lyrics?</p>
+                <Loader2 size={28} className={cn("animate-spin mb-4", "text-muted")} />
+                <p className={cn("text-[18px] font-medium", "text-primary")}>Loading lyrics…</p>
+                <p className={cn("text-[13px] mt-2", "text-muted")}>Fetching lyrics?</p>
               </div>
             )}
 
             {track && state.status === "error" && (
-              <EmptyLyrics message="Couldn't find lyrics" sub="Try a different song." dark={dark} big={big} />
+              <EmptyLyrics message="Couldn't find lyrics" sub="Try a different song." big={big} />
             )}
 
             {track && state.status === "ready" && instrumental && (
               <div className="py-24 flex flex-col items-center justify-center text-center">
                 <div className={cn("w-16 h-16 rounded-full flex items-center justify-center mb-5", chip)}>
-                  <Music2 size={28} className={dark ? "text-white/60" : "text-muted"} />
+                  <Music2 size={28} className={"text-muted"} />
                 </div>
                 <p className={cn(big, strong)}>Instrumental</p>
                 <p className={cn("text-[14px] mt-3", soft)}>This track has no lyrics.</p>
@@ -193,7 +188,7 @@ export default function LyricsPanel({ track, isPlaying, started = true, onSeek, 
 
             {track && state.status === "ready" && !instrumental && (!synced || synced.length === 0) && plain && (
               <div className="py-8 pb-32">
-                <div className={cn("mb-6 inline-flex items-center px-3 py-1.5 rounded-full text-[11px]", chip, dark ? "text-white/55" : "text-muted")}>
+                <div className={cn("mb-6 inline-flex items-center px-3 py-1.5 rounded-full text-[11px]", chip, "text-muted")}>
                   Unsynced lyrics
                 </div>
                 <div className="space-y-3">
@@ -205,7 +200,7 @@ export default function LyricsPanel({ track, isPlaying, started = true, onSeek, 
                           ? "display text-center text-[28px] md:text-[38px] leading-[1.25]"
                           : "text-[24px] md:text-[34px] font-semibold tracking-[-0.02em] leading-[1.3]",
                         layout === "float" && "text-center",
-                        line.trim() === "" ? "h-4" : dark ? "text-white/75" : "text-primary",
+                        line.trim() === "" ? "h-4" : "text-primary",
                       )}
                     >
                       {line}
@@ -216,7 +211,7 @@ export default function LyricsPanel({ track, isPlaying, started = true, onSeek, 
             )}
 
             {track && state.status === "ready" && !instrumental && (!synced || synced.length === 0) && !plain && (
-              <EmptyLyrics message="Couldn't find lyrics" sub="Try a different song." dark={dark} big={big} />
+              <EmptyLyrics message="Couldn't find lyrics" sub="Try a different song." big={big} />
             )}
           </div>
         </div>
@@ -274,14 +269,14 @@ function SoftCover({ url }: { url: string }) {
   return <canvas ref={ref} width={64} height={36} aria-hidden="true" className="absolute inset-0 w-full h-full opacity-30" />;
 }
 
-function EmptyLyrics({ message, sub, dark, big }: { message: string; sub?: string; dark: boolean; big: string }) {
+function EmptyLyrics({ message, sub, big }: { message: string; sub?: string; big: string }) {
   return (
     <div className="py-24 flex flex-col items-center justify-center text-center">
-      <div className={cn("w-16 h-16 rounded-full flex items-center justify-center mb-5", dark ? "bg-white/[0.06] border border-white/[0.08]" : "bg-surface border border-subtle")}>
-        <Music2 size={28} className={dark ? "text-white/55" : "text-muted"} />
+      <div className={cn("w-16 h-16 rounded-full flex items-center justify-center mb-5", "bg-surface border border-subtle")}>
+        <Music2 size={28} className={"text-muted"} />
       </div>
-      <p className={cn(big, dark ? "text-white/80" : "text-primary")}>{message}</p>
-      {sub && <p className={cn("text-[14px] mt-3 max-w-md", dark ? "text-white/40" : "text-muted")}>{sub}</p>}
+      <p className={cn(big, "text-primary")}>{message}</p>
+      {sub && <p className={cn("text-[14px] mt-3 max-w-md", "text-muted")}>{sub}</p>}
     </div>
   );
 }

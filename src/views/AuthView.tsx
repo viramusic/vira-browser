@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, CircleAlert, ExternalLink, Eye, EyeOff } from "lucide-react";
 import AuthFrame from "@/components/AuthFrame";
 import { saveProfile } from "@/lib/profile";
 import { isTauri } from "@/lib/utils";
-import { apiLogin, apiRegister, cancelOAuth, consumeOAuthCallback, isValidEmail, linkOAuth, LinkRequiredError, passwordStrength, signInWithOAuth, type AuthUser, type OAuthLink } from "@/lib/auth";
+import { apiLogin, apiRegister, cancelOAuth, checkResetToken, consumeOAuthCallback, isValidEmail, LinkExpiredError, linkOAuth, LinkRequiredError, openInbox, passwordStrength, requestPasswordReset, resetPassword, signInWithOAuth, type AuthUser, type Inbox, type OAuthLink } from "@/lib/auth";
 
-type AuthMode = "login" | "register" | "profile" | "forgot" | "link";
+type AuthMode = "login" | "register" | "profile" | "forgot" | "sent" | "reset" | "done" | "expired" | "link";
 interface Props {
+  /** From a reset link. Shows the page for choosing a new password. */
+  resetToken?: string | null;
   onAuthenticated: (user: AuthUser) => void;
 }
 
@@ -30,15 +32,14 @@ function DiscordIcon() {
   );
 }
 
-const inputClass = "field h-11 rounded-xl px-3.5 text-[14px] bg-[color:var(--bg-elevated-2)]";
+const inputClass =
+  "field h-[50px] rounded-xl px-4 text-[15px] bg-surface border-[color:var(--border-subtle)] transition-shadow focus:border-[color:var(--accent-strong)] focus:shadow-[0_0_0_3px_var(--accent-soft)]";
+const quietButton = "btn h-[50px] rounded-xl text-[15px] bg-elevated font-semibold hover:bg-elevated-2";
 
-function Field({ label, action, hint, children }: { label: string; action?: React.ReactNode; hint?: string; children: React.ReactNode }) {
+function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-[13px] font-medium text-primary/80">{label}</span>
-        {action}
-      </div>
+      <p className="mb-2 text-[13px] font-medium text-primary/80">{label}</p>
       {children}
       {hint && <p className="mt-1.5 text-[12px] text-muted">{hint}</p>}
     </div>
@@ -50,23 +51,27 @@ function PasswordInput({ label, ...props }: React.InputHTMLAttributes<HTMLInputE
   return (
     <div className="relative">
       <input {...props} aria-label={label} type={visible ? "text" : "password"} className={`${inputClass} pr-11`} />
-      <button type="button" onClick={() => setVisible((v) => !v)} aria-label={visible ? "Hide password" : "Show password"} className="icon-btn absolute right-1.5 top-1.5">
+      <button type="button" onClick={() => setVisible((v) => !v)} aria-label={visible ? "Hide password" : "Show password"} className="icon-btn absolute right-2 top-[9px]">
         {visible ? <EyeOff size={16} /> : <Eye size={16} />}
       </button>
     </div>
   );
 }
 
-const COPY: Record<AuthMode, { title: string; sub: string }> = {
-  login: { title: "Welcome back", sub: "Sign in and pick up where you left off." },
-  register: { title: "Create your account", sub: "Your playlists and history follow your account." },
-  profile: { title: "Set up your profile", sub: "Choose your handle and display name." },
-  forgot: { title: "Reset your password", sub: "Password reset by email isn't set up for Vira yet." },
-  link: { title: "Account already exists", sub: "" }, // the text depends on the email and provider
+const COPY: Record<AuthMode, { title: string; sub?: string; progress?: 1 | 2 | 3 }> = {
+  login: { title: "Sign in to Vira" },
+  register: { title: "Create your account", progress: 1 },
+  profile: { title: "Pick a name", sub: "You can change your display name later.", progress: 2 },
+  forgot: { title: "Forgot your password?", sub: "Enter your email and we'll send you a link to choose a new one." },
+  sent: { title: "Check your email" },
+  reset: { title: "Choose a new password" },
+  done: { title: "Password changed", sub: "You're signed in here. Your other devices were signed out, so use the new password on them." },
+  expired: { title: "This link doesn't work any more", sub: "Reset links work once, for one hour. Get a new one and try again." },
+  link: { title: "You already have an account" }, // the text depends on the email and provider
 };
 
-export default function AuthView({ onAuthenticated }: Props) {
-  const initialMode: AuthMode = typeof window !== "undefined" && window.location.pathname === "/register" ? "register" : "login";
+export default function AuthView({ onAuthenticated, resetToken = null }: Props) {
+  const initialMode: AuthMode = resetToken !== null ? "reset" : typeof window !== "undefined" && window.location.pathname === "/register" ? "register" : "login";
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [email, setEmail] = useState("");
   const [link, setLink] = useState<OAuthLink | null>(null);
@@ -77,6 +82,9 @@ export default function AuthView({ onAuthenticated }: Props) {
   const [loading, setLoading] = useState(false);
   const [oauthLoading, setOauthLoading] = useState<"google" | "discord" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [inbox, setInbox] = useState<Inbox | null>(null);
+  const [wait, setWait] = useState(0);
+  const [resetUser, setResetUser] = useState<AuthUser | null>(null);
 
   const strength = useMemo(() => passwordStrength(password), [password]);
 
@@ -84,10 +92,11 @@ export default function AuthView({ onAuthenticated }: Props) {
     setError(null);
     setLoading(false);
     setOauthLoading(null);
+    if (mode === "reset") return; // the token is in the address, and reloading should still work
     if (typeof window !== "undefined" && !window.location.search.includes("window=")) {
       const path = mode === "register" ? "/register" : "/login";
       // Keep the query and hash: a Google or Discord sign-in returns its token there.
-      if (window.location.pathname !== path) window.history.replaceState({}, "", path + window.location.search + window.location.hash);
+      if (window.location.pathname !== path) window.history.replaceState({}, "", path + window.location.search + (window.location.pathname === "/reset" ? "" : window.location.hash));
     }
   }, [mode]);
 
@@ -160,6 +169,61 @@ export default function AuthView({ onAuthenticated }: Props) {
       setLoading(false);
     }
   };
+
+  const waiting = wait > 0;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setInterval(() => setWait((s) => Math.max(0, s - 1)), 1000);
+    return () => window.clearInterval(timer);
+  }, [waiting]);
+
+  const handleForgot = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setError(null);
+    const em = email.trim().toLowerCase();
+    if (!isValidEmail(em)) return setError("Enter a valid email address.");
+    setLoading(true);
+    try {
+      setInbox(await requestPasswordReset(em));
+      setWait(60);
+      setMode("sent");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The email couldn't be sent. Try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (resetToken === null) return;
+    let mounted = true;
+    checkResetToken(resetToken).then(
+      (address) => mounted && setEmail(address),
+      (err) => {
+        if (!mounted) return;
+        if (err instanceof LinkExpiredError) setMode("expired");
+        else setError(err?.message || "Something went wrong. Reload the page and try again.");
+      },
+    );
+    return () => { mounted = false; };
+  }, [resetToken]);
+
+  const handleReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (!strength.ok) return setError(strength.message);
+    if (password !== confirmPassword) return setError("Passwords do not match.");
+    setLoading(true);
+    try {
+      setResetUser(await resetPassword(resetToken ?? "", password));
+      setMode("done");
+    } catch (err) {
+      if (err instanceof LinkExpiredError) setMode("expired");
+      else setError(err instanceof Error ? err.message : "Couldn't save your password. Try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
   const linkName = link?.provider === "discord" ? "Discord" : "Google";
 
   const handleCredentials = (e: React.FormEvent) => {
@@ -196,25 +260,23 @@ export default function AuthView({ onAuthenticated }: Props) {
     setMode(next);
   };
   const submit = (label: string, busy: string) => (
-    <button type="submit" disabled={loading || oauthBusy} className="btn btn-accent h-11 w-full rounded-xl text-[14px]">
+    <button type="submit" disabled={loading || oauthBusy} className="btn btn-accent h-[50px] w-full rounded-xl text-[15px] font-semibold">
       {loading ? busy : label}
     </button>
   );
   const problem = error && (
-    <p role="alert" className="text-[13px] text-danger">
-      {error}
+    <p role="alert" className="flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-[13.5px] leading-5 text-danger bg-[color:color-mix(in_srgb,var(--danger)_12%,transparent)]">
+      <CircleAlert size={16} className="mt-0.5 shrink-0" /> {error}
     </p>
   );
   const emailField = (
-    <Field label="Email">
-      <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" autoComplete="email" spellCheck={false} aria-label="Email" className={inputClass} />
-    </Field>
+    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" autoComplete="email" spellCheck={false} aria-label="Email" className={inputClass} />
   );
   const oauth = (
     <>
       <div className="grid grid-cols-2 gap-2.5">
         {(["google", "discord"] as const).map((p) => (
-          <button key={p} type="button" disabled={oauthBusy} onClick={() => void handleOAuth(p)} className="btn h-11 rounded-xl text-[14px] bg-transparent border border-[color:var(--border-subtle)] hover:bg-hover">
+          <button key={p} type="button" disabled={oauthBusy} onClick={() => void handleOAuth(p)} className={quietButton}>
             {p === "google" ? <GoogleIcon /> : <DiscordIcon />} {oauthLoading === p ? "Connecting…" : p === "google" ? "Google" : "Discord"}
           </button>
         ))}
@@ -227,66 +289,70 @@ export default function AuthView({ onAuthenticated }: Props) {
           </button>
         </p>
       )}
-      <div className="flex items-center gap-3 my-5 text-[12px] text-muted">
-        <span className="h-px flex-1 bg-[color:var(--border-subtle)]" /> or with email <span className="h-px flex-1 bg-[color:var(--border-subtle)]" />
-      </div>
+      <p className="my-4 text-center text-[13px] text-muted">or</p>
     </>
   );
   const switchTo = (question: string, label: string, next: AuthMode) => (
-    <p className="mt-4 text-center text-[13px] text-muted">
+    <p className="mt-6 text-[14px] text-muted">
       {question}{" "}
-      <button type="button" onClick={() => go(next)} className="font-medium text-primary hover:underline">
+      <button type="button" onClick={() => go(next)} className="font-semibold text-accent hover:underline">
         {label}
       </button>
     </p>
   );
 
   return (
-    <AuthFrame step={mode}>
-      <h1 className="text-[24px] font-bold tracking-[-0.035em]">{COPY[mode].title}</h1>
-      <p className="mt-1.5 mb-6 text-[14px] text-muted">
+    <AuthFrame step={mode} progress={COPY[mode].progress}>
+      <h1 className="text-[30px] font-bold leading-tight tracking-[-0.035em]">{COPY[mode].title}</h1>
+      <div className="mt-1.5 mb-6 text-[15px] leading-6 text-muted">
         {mode === "link" && link ? (
           <>
             <span className="text-primary font-medium break-all">{link.email}</span> is already used by a Vira account. Enter your Vira password to link {linkName} to it.
           </>
+        ) : mode === "sent" ? (
+          <>
+            If <span className="text-primary font-medium break-all">{email.trim().toLowerCase()}</span> has a Vira account, a link is on its way. It works for one hour.
+          </>
+        ) : mode === "reset" ? (
+          email && <>For <span className="text-primary font-medium break-all">{email}</span>. Every other device will be signed out.</>
         ) : (
           COPY[mode].sub
         )}
-      </p>
+      </div>
 
       {mode === "login" && (
         <>
           {oauth}
-          <form onSubmit={handleLogin} className="space-y-4">
+          <form onSubmit={handleLogin} className="space-y-2.5">
             {emailField}
-            <Field
-              label="Password"
-              action={
-                <button type="button" onClick={() => go("forgot")} className="text-[13px] text-muted hover:text-primary">
-                  Forgot password?
-                </button>
-              }
-            >
-              <PasswordInput label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
-            </Field>
+            <PasswordInput label="Password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
             {problem}
             {submit("Sign in", "Signing in…")}
           </form>
-          {switchTo("New to Vira?", "Create account", "register")}
+          <div className="mt-5 flex items-center justify-between text-[13.5px] text-muted">
+            <p>
+              New here?{" "}
+              <button type="button" onClick={() => go("register")} className="font-semibold text-accent hover:underline">
+                Create account
+              </button>
+            </p>
+            <button type="button" onClick={() => go("forgot")} className="hover:text-primary">
+              Forgot password?
+            </button>
+          </div>
         </>
       )}
 
       {mode === "register" && (
         <>
           {oauth}
-          <form onSubmit={handleCredentials} className="space-y-4">
+          <form onSubmit={handleCredentials} className="space-y-2.5">
             {emailField}
-            <Field label="Password" hint={password ? strength.message : "At least 8 characters, with letters and numbers."}>
-              <PasswordInput label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
-            </Field>
-            <Field label="Confirm password">
-              <PasswordInput label="Confirm password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
-            </Field>
+            <div>
+              <PasswordInput label="Password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+              <p className="mt-1.5 text-[12px] text-muted">{strength.ok ? strength.message : "At least 8 characters, with letters and numbers."}</p>
+            </div>
+            <PasswordInput label="Confirm password" placeholder="Confirm password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
             {problem}
             {submit("Continue", "Continue")}
           </form>
@@ -299,7 +365,7 @@ export default function AuthView({ onAuthenticated }: Props) {
           <form onSubmit={handleCreate} className="space-y-4">
             <Field label="Username (@handle)" hint="Letters, numbers, dots, dashes and underscores.">
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[14px] text-muted">@</span>
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[15px] text-muted">@</span>
                 <input
                   autoFocus
                   value={username}
@@ -316,7 +382,7 @@ export default function AuthView({ onAuthenticated }: Props) {
             </Field>
             {problem}
             <div className="grid grid-cols-[110px_1fr] gap-2.5">
-              <button type="button" onClick={() => setMode("register")} className="btn h-11 rounded-xl text-[14px] bg-transparent border border-[color:var(--border-subtle)] hover:bg-hover">
+              <button type="button" onClick={() => setMode("register")} className={quietButton}>
                 <ArrowLeft size={16} /> Back
               </button>
               {submit("Create account", "Creating…")}
@@ -342,10 +408,62 @@ export default function AuthView({ onAuthenticated }: Props) {
 
       {mode === "forgot" && (
         <>
-          <p className="text-[14px] leading-6">If you linked Google or Discord to the same email, you can sign in with that instead.</p>
-          <button type="button" onClick={() => go("login")} className="btn h-11 w-full rounded-xl mt-5 text-[14px]">
-            <ArrowLeft size={16} /> Back to sign in
+          <form onSubmit={handleForgot} className="space-y-2.5">
+            {emailField}
+            {problem}
+            {submit("Send link", "Sending…")}
+          </form>
+          <p className="mt-5 text-[13.5px] leading-5 text-muted">If you use Google or Discord with this email, you can sign in with that instead.</p>
+          {switchTo("Remembered it?", "Back to sign in", "login")}
+        </>
+      )}
+
+      {mode === "sent" && (
+        <>
+          <div className="space-y-2.5">
+            {inbox && (
+              <button type="button" onClick={() => openInbox(inbox)} className="btn btn-accent h-[50px] w-full rounded-xl text-[15px] font-semibold">
+                Open {inbox.name} <ExternalLink size={15} />
+              </button>
+            )}
+            <button type="button" disabled={waiting || loading} onClick={() => void handleForgot()} className={`${quietButton} w-full tabular-nums`}>
+              {loading ? "Sending…" : waiting ? `Send it again in ${wait}s` : "Send it again"}
+            </button>
+            {problem}
+          </div>
+          <p className="mt-3 text-[13px] text-muted">Can't find it? Look in your spam folder.</p>
+          {switchTo("Changed your password?", "Sign in", "login")}
+        </>
+      )}
+
+      {mode === "reset" && (
+        <form onSubmit={handleReset} className="space-y-2.5">
+          <input type="email" value={email} readOnly hidden autoComplete="username" />
+          <div>
+            <PasswordInput autoFocus label="New password" placeholder="New password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+            <p className="mt-1.5 text-[12px] text-muted">{strength.ok ? strength.message : "At least 8 characters, with letters and numbers."}</p>
+          </div>
+          <PasswordInput label="Confirm password" placeholder="Confirm password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
+          {problem}
+          {submit("Save password", "Saving…")}
+        </form>
+      )}
+
+      {mode === "done" && resetUser && (
+        <>
+          <button type="button" onClick={() => finishAuth(resetUser)} className="btn btn-accent h-[50px] w-full rounded-xl text-[15px] font-semibold">
+            Open Vira here
           </button>
+          <p className="mt-5 text-[13.5px] leading-5 text-muted">Using the Windows app? Go back to it and sign in with your new password.</p>
+        </>
+      )}
+
+      {mode === "expired" && (
+        <>
+          <button type="button" onClick={() => go("forgot")} className="btn btn-accent h-[50px] w-full rounded-xl text-[15px] font-semibold">
+            Get a new link
+          </button>
+          {switchTo("Remembered it?", "Back to sign in", "login")}
         </>
       )}
     </AuthFrame>

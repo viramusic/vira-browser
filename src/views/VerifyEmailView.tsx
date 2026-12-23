@@ -55,13 +55,13 @@ export default function VerifyEmailView({ user, onUser, onLogout }: { user: Auth
   };
 
   return (
-    <AuthFrame>
-      <h1 className="text-[24px] font-bold tracking-[-0.035em]">Check your email</h1>
-      <p className="mt-1.5 text-[14px] leading-6 text-muted">
+    <AuthFrame progress={3}>
+      <h1 className="text-[30px] font-bold leading-tight tracking-[-0.035em]">Check your email</h1>
+      <p className="mt-1.5 text-[15px] leading-6 text-muted">
         We sent a link to <span className="font-medium text-primary break-all">{user.email}</span>. Open it and Vira will carry on here.
       </p>
       {inbox && (
-        <button type="button" onClick={() => openInbox(inbox)} className="btn btn-accent h-11 w-full rounded-xl mt-6 text-[14px]">
+        <button type="button" onClick={() => openInbox(inbox)} className="btn btn-accent h-[50px] w-full rounded-xl mt-7 text-[15px] font-semibold">
           Open {inbox.name} <ExternalLink size={15} />
         </button>
       )}
@@ -69,7 +69,7 @@ export default function VerifyEmailView({ user, onUser, onLogout }: { user: Auth
         type="button"
         disabled={waiting || sending}
         onClick={() => void again()}
-        className="btn h-11 w-full rounded-xl mt-2.5 text-[14px] tabular-nums bg-transparent border border-[color:var(--border-subtle)] hover:bg-hover"
+        className={`btn h-[50px] w-full rounded-xl ${inbox ? "mt-2.5" : "mt-7"} text-[14px] tabular-nums bg-elevated font-semibold hover:bg-elevated-2`}
       >
         {sending ? "Sending…" : waiting ? `Send it again in ${wait}s` : "Send it again"}
       </button>
@@ -78,7 +78,7 @@ export default function VerifyEmailView({ user, onUser, onLogout }: { user: Auth
       </p>
       <p className="mt-5 text-[13px] text-muted">
         Wrong address?{" "}
-        <button type="button" onClick={() => void onLogout()} className="font-medium text-primary hover:underline">
+        <button type="button" onClick={() => void onLogout()} className="font-semibold text-accent hover:underline">
           Use a different one
         </button>
       </p>

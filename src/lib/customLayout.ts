@@ -1,14 +1,13 @@
 import { useSyncExternalStore } from "react";
-import type { LayoutId } from "@/types";
 import { comboOf } from "@/lib/shortcuts";
 
 /**
- * A custom layout: the person's own CSS on top of Classic, Float or Studio. The parts of the app they
- * can style carry `vira-…` class names, listed on vira.wtf/docs. Renaming one breaks people's layouts.
+ * A custom layout: the person's own CSS on From scratch, where every button and piece of the player is
+ * loose (see FreeShell). Classic, Float and Studio can't be built on. The parts they can style carry
+ * `vira-…` class names, listed on vira.wtf/docs. Renaming one breaks people's layouts.
  */
 export interface CustomLayout {
   on: boolean;
-  /** Its first comment can say `layout: float`, so a shared layout brings the right base with it. */
   css: string;
   /** A picture for `var(--picture)`, as a data address. */
   picture: string | null;
@@ -20,10 +19,8 @@ export const OFF_KEYS = "Ctrl + Shift + L";
 
 const KEY = "vira.customLayout.v1";
 const MAX_LENGTH = 60_000;
-const BASE = /^(\s*\/\*[^*]*?\blayout:\s*)(classic|float|studio)\b/i;
-
-export const baseOf = (css: string): LayoutId => (BASE.exec(css)?.[2].toLowerCase() as LayoutId | undefined) ?? "classic";
-export const withBase = (css: string, base: LayoutId) => (BASE.test(css) ? css.replace(BASE, `$1${base}`) : `/* layout: ${base} */\n${css}`);
+/** 0.4.16 let layouts build on Classic, Float or Studio, and said so in the first comment. */
+const OLD_BASE = /^(\s*\/\*[^*]*?),?\s*\blayout:\s*(classic|float|studio)\b/i;
 
 /** Undo CSS escapes, so `\75rl(` can't slip past the check below. */
 const unescapeCss = (css: string) =>
@@ -51,15 +48,27 @@ export function problemWith(css: string): string | null {
   return null;
 }
 
-let state: CustomLayout = (() => {
+const read = (): CustomLayout => {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || "{}") as Partial<CustomLayout>;
-    return { on: saved.on === true, css: typeof saved.css === "string" ? saved.css : "", picture: typeof saved.picture === "string" ? saved.picture : null };
+    const css = typeof saved.css === "string" ? saved.css : "";
+    // One of those would look broken now, so it's switched off. The CSS is kept.
+    if (OLD_BASE.test(css)) saved.on = false;
+    return { on: saved.on === true, css: css.replace(OLD_BASE, "$1"), picture: typeof saved.picture === "string" ? saved.picture : null };
   } catch {
     return { on: false, css: "", picture: null };
   }
-})();
+};
+let state = read();
 const listeners = new Set<() => void>();
+// The mini player is another window: it follows what the main one saves.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key !== KEY) return;
+    state = read();
+    listeners.forEach((l) => l());
+  });
+}
 
 /** Returns false when it couldn't be saved, because the picture doesn't fit in storage. */
 export function setCustomLayout(patch: Partial<CustomLayout>): boolean {
@@ -128,25 +137,73 @@ export async function readPicture(file: File): Promise<string> {
 /** Ready-made layouts to start from. They are shown on vira.wtf/docs too, so keep the two the same. */
 export const TEMPLATES: Array<{ name: string; css: string }> = [
   {
-    name: "Top player",
-    css: `/* Top player, layout: classic */
+    name: "From scratch",
+    css: `/* From scratch */
 
-/* The page goes last, so the player sits above it */
-.vira-page { order: 1; margin-bottom: 8px; }
+/* The app is one grid. Each word is a part: move it, stretch it over
+   more squares, or use a dot for an empty square. */
+.vira-app {
+  grid-template-columns: 200px 72px minmax(0, 1fr) 40px minmax(0, 1fr) repeat(5, 40px) minmax(0, 1fr) repeat(5, 36px) 120px;
+  grid-template-rows: 44px repeat(3, 40px) minmax(0, 1fr) 40px 44px 36px;
+  grid-template-areas:
+    "logo back forward drag drag drag drag drag drag drag drag drag drag drag drag window window"
+    "home page page page page page page page page page page page page page page page page"
+    "search page page page page page page page page page page page page page page page page"
+    "library page page page page page page page page page page page page page page page page"
+    "playlists page page page page page page page page page page page page page page page page"
+    "settings page page page page page page page page page page page page page page page page"
+    "profile cover title like . shuffle previous play next repeat . video together mini lyrics queue volume"
+    "profile cover artist like progress progress progress progress progress progress progress video together mini lyrics queue volume";
+}
 
-/* The queue opens downwards */
-.vira-queue { top: 84px; bottom: auto; }
+/* Hide a part you don't want, and take its word out of the grid too:
+.vira-shuffle { display: none; } */
+`,
+  },
+  {
+    name: "Stage",
+    css: `/* Stage */
+
+/* A big cover with everything under it, and the page beside it */
+.vira-app {
+  grid-template-columns: repeat(5, 60px) repeat(4, auto) minmax(0, 1fr) 40px 40px 120px;
+  grid-template-rows: 48px 300px 36px 36px 40px 64px 40px 40px minmax(0, 1fr);
+  grid-template-areas:
+    "logo . . . profile home search library settings drag back forward window"
+    "cover cover cover cover cover page page page page page page page page"
+    "title title title title like page page page page page page page page"
+    "artist artist artist artist video page page page page page page page page"
+    "progress progress progress progress progress page page page page page page page page"
+    "shuffle previous play next repeat page page page page page page page page"
+    "together mini . lyrics queue page page page page page page page page"
+    "volume volume volume volume volume page page page page page page page page"
+    "playlists playlists playlists playlists playlists page page page page page page page page";
+}
+
+.vira-cover { width: 268px; height: 268px; border-radius: 20px; }
+.vira-title { padding-left: 16px; font-size: 20px; font-weight: 700; }
+.vira-artist { padding-left: 16px; font-size: 14px; }
+.vira-progress { padding: 0 12px; }
+.vira-play { width: 52px; height: 52px; }
+.vira-volume { padding: 0 20px; }
+
+/* Playlists are a row of covers */
+.vira-playlists { flex-direction: row; align-self: end; overflow-x: auto; padding: 8px 12px; }
+.vira-playlist { padding: 0; }
+.vira-playlist-cover { width: 44px; height: 44px; }
+.vira-playlist-name, .vira-profile-name { display: none; }
+.vira-profile-button { padding: 0; justify-content: center; }
+.vira-page { margin-bottom: 8px; }
 `,
   },
   {
     name: "Vinyl",
-    css: `/* Vinyl, layout: float */
+    css: `/* Vinyl */
 
 /* The cover is a spinning record */
 .vira-cover {
-  width: 76px;
-  height: 76px;
-  margin: -22px 0 -4px;
+  width: 70px;
+  height: 70px;
   border-radius: 50%;
   border: 3px solid var(--bg-elevated-2);
   animation: spin-record 8s linear infinite;
@@ -156,13 +213,12 @@ export const TEMPLATES: Array<{ name: string; css: string }> = [
 }
 
 /* Round covers everywhere else */
-.vira-card-cover, .vira-song-cover { border-radius: 50%; }
-.vira-player-box { border-radius: 999px; padding: 0 28px 0 18px; }
+.vira-card-cover, .vira-mix-cover, .vira-song-cover, .vira-playlist-cover { border-radius: 50%; }
 `,
   },
   {
     name: "Sunset",
-    css: `/* Sunset, layout: classic */
+    css: `/* Sunset */
 
 :root {
   --bg-app: #1d1024;

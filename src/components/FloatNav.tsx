@@ -67,14 +67,14 @@ export default function FloatNav({ route, overlay, config, playlists, initial, a
   return (
     <header className="vira-topbar relative z-40 h-14 shrink-0 flex items-center pl-5 pr-1">
       <div data-tauri-drag-region className="drag-region absolute inset-0" />
-      <button aria-label="Vira home" onClick={() => onNavigate({ view: "home" })} className="no-drag relative wide font-bold text-[19px] tracking-[-0.04em] text-accent">
+      <button aria-label="Vira home" onClick={() => onNavigate({ view: "home" })} className="vira-logo no-drag relative wide font-bold text-[19px] tracking-[-0.04em] text-accent">
         vira
       </button>
       <div className="no-drag relative flex items-center ml-4">
-        <button aria-label="Back" disabled={!canBack} onClick={onBack} className={nav}>
+        <button aria-label="Back" disabled={!canBack} onClick={onBack} className={"vira-back " + (nav)}>
           <ChevronLeft size={16} />
         </button>
-        <button aria-label="Forward" disabled={!canForward} onClick={onForward} className={nav}>
+        <button aria-label="Forward" disabled={!canForward} onClick={onForward} className={"vira-forward " + (nav)}>
           <ChevronRight size={16} />
         </button>
       </div>
@@ -84,7 +84,7 @@ export default function FloatNav({ route, overlay, config, playlists, initial, a
         className="vira-tabs no-drag absolute left-1/2 -translate-x-1/2 flex items-center gap-0.5 p-1 rounded-full border border-subtle bg-[color-mix(in_srgb,var(--bg-elevated)_70%,transparent)]"
       >
         {tabs.map((t) => (
-          <button key={t.label} onClick={t.go} aria-current={t.active ? "page" : undefined} className={pill(t.active)}>
+          <button key={t.label} onClick={t.go} aria-current={t.active ? "page" : undefined} className={"vira-link " + (pill(t.active))}>
             {t.label}
           </button>
         ))}
@@ -93,16 +93,16 @@ export default function FloatNav({ route, overlay, config, playlists, initial, a
             Playlists <ChevronDown size={13} className={cn("transition-transform", menu && "rotate-180")} />
           </button>
           {menu && (
-            <div className="pop absolute left-1/2 -translate-x-1/2 top-11 w-[260px] max-h-[420px] overflow-y-auto p-1.5 animate-scale-in">
+            <div className="vira-playlists pop absolute left-1/2 -translate-x-1/2 top-11 w-[260px] max-h-[420px] overflow-y-auto p-1.5 animate-scale-in">
               {builtIns.filter((b) => b.show).map((b) => (
-                <button key={b.id} onClick={() => go(b.id)} className="w-full flex items-center gap-3 p-1.5 rounded-lg hover:bg-hover text-left">
+                <button key={b.id} onClick={() => go(b.id)} className="vira-playlist w-full flex items-center gap-3 p-1.5 rounded-lg hover:bg-hover text-left">
                   <CollectionArt kind={b.id} className="w-9 h-9 rounded-md overflow-hidden shrink-0" />
                   <span className="text-[13px] text-primary truncate">{b.label}</span>
                 </button>
               ))}
               {shown.length > 0 && <div className="h-px bg-[color:var(--border-subtle)] my-1.5 mx-1.5" />}
               {shown.map((p) => (
-                <button key={p.id} onClick={() => go(p.id)} className="w-full flex items-center gap-3 p-1.5 rounded-lg hover:bg-hover text-left">
+                <button key={p.id} onClick={() => go(p.id)} className="vira-playlist w-full flex items-center gap-3 p-1.5 rounded-lg hover:bg-hover text-left">
                   <PlaylistArt cover={p.cover} className="w-9 h-9 rounded-md shrink-0" />
                   <span className="text-[13px] text-primary truncate">{p.name}</span>
                 </button>
@@ -113,14 +113,14 @@ export default function FloatNav({ route, overlay, config, playlists, initial, a
       </nav>
 
       <div className="no-drag relative ml-auto flex items-center gap-1">
-        <button aria-label="Settings" title="Settings" onClick={() => onOpen("settings")} className="icon-btn rounded-full">
+        <button aria-label="Settings" title="Settings" onClick={() => onOpen("settings")} className="vira-settings-button icon-btn rounded-full">
           <Settings size={16} />
         </button>
         <button
           title="Your profile"
           aria-label="Your profile"
           onClick={() => onOpen("profile")}
-          className="w-8 h-8 rounded-full bg-elevated-2 hover:brightness-110 text-[13px] font-medium text-primary transition"
+          className="vira-profile-button w-8 h-8 rounded-full bg-elevated-2 hover:brightness-110 text-[13px] font-medium text-primary transition"
         >
           <Avatar src={avatar} initial={initial} className="w-full h-full rounded-[inherit]" />
         </button>

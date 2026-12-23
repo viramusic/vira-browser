@@ -39,9 +39,9 @@ const MARK_DOT = "M32 28.5A6.5 6.5 0 1 1 45 28.5A6.5 6.5 0 1 1 32 28.5Z";
 export const MARK_PATH = `${MARK_BODY} ${MARK_DOT}`;
 
 /** Vira logo. `size` is the width. */
-export function ViraMark({ size = 32, className }: IconProps) {
+export function ViraMark({ size = 32, className, style }: IconProps & { style?: React.CSSProperties }) {
   return (
-    <svg width={size} height={(size * 35) / 45} viewBox="0 0 45 35" fill="currentColor" className={className} aria-hidden="true">
+    <svg width={size} height={(size * 35) / 45} viewBox="0 0 45 35" fill="currentColor" className={className} style={style} aria-hidden="true">
       <path d={MARK_PATH} />
     </svg>
   );

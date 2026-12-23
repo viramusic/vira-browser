@@ -33,6 +33,14 @@ export default function CollectionArt({ kind, className }: { kind: BuiltInCollec
       </div>
     );
   }
+  if (layout === "classic") {
+    const Icon = { liked: Heart, recent: Clock, local: HardDrive }[kind];
+    return (
+      <div className={cn("flex items-center justify-center aspect-square", kind === "liked" ? "bg-accent text-accent-ink" : "bg-elevated-2 text-primary", className)}>
+        <Icon className="w-[42%] h-[42%]" strokeWidth={2.2} fill={kind === "liked" ? "currentColor" : "none"} />
+      </div>
+    );
+  }
   const { base, blobs } = ART[kind];
   return (
     <div

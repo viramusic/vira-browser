@@ -8,14 +8,14 @@ import {
     useState,
     type ComponentProps,
 } from "react";
-import TitleBar from "@/components/TitleBar";
-import Sidebar from "@/components/Sidebar";
+import ClassicNav, { Shelf } from "@/components/ClassicNav";
 import StudioSidebar from "@/components/StudioSidebar";
 import FloatNav from "@/components/FloatNav";
 import PlayerBar from "@/components/PlayerBar";
 import { LayoutContext, applyLayoutToDocument } from "@/lib/layout";
-import { applyCustomLayout, baseOf, isOffShortcut, setCustomLayout, useCustomLayout } from "@/lib/customLayout";
+import { applyCustomLayout, isOffShortcut, setCustomLayout, useCustomLayout } from "@/lib/customLayout";
 import LayoutEditor from "@/components/LayoutEditor";
+import FreeShell from "@/components/FreeShell";
 import VideoPanel from "@/components/VideoPanel";
 import { MonitorSpeaker } from "lucide-react";
 import { Backdrop } from "@/components/Modal";
@@ -72,6 +72,7 @@ import {
     clearSession,
     getSessionUser,
     refreshUser,
+    resetTokenFromAddress,
     type AuthUser,
 } from "@/lib/auth";
 import {
@@ -108,6 +109,7 @@ if (typeof window !== "undefined" && !isTauri()) {
 }
 
 export default function App() {
+    const [resetToken, setResetToken] = useState(resetTokenFromAddress);
     const [authUser, setAuthUser] = useState<AuthUser | null>(null);
     const [authChecked, setAuthChecked] = useState(false);
     const [onboardingChecked, setOnboardingChecked] = useState(false);
@@ -224,6 +226,20 @@ export default function App() {
         },
         [authUser?.id],
     );
+
+    // A reset link, even when someone is signed in here already.
+    if (resetToken !== null) {
+        return (
+            <AuthView
+                resetToken={resetToken}
+                onAuthenticated={(user) => {
+                    window.history.replaceState(null, "", "/");
+                    setResetToken(null);
+                    setAuthUser(user);
+                }}
+            />
+        );
+    }
 
     // Auth gate: show login/register flow on main window when no session exists.
     if (!authChecked) {
@@ -2110,9 +2126,11 @@ function MainApp({
     // Phones have their own shell, so a custom layout only applies on larger screens.
     const custom = useCustomLayout();
     const customOn = custom.on && !isPhone;
-    const layout = customOn ? baseOf(custom.css) : config.layout;
+    const base = customOn ? "scratch" : config.layout;
+  // From scratch has its own shell; inside the pages it looks like Classic.
+  const layout = base === "scratch" ? "classic" : base;
     const [editLayout, setEditLayout] = useState(false);
-    useEffect(() => applyLayoutToDocument(layout), [layout, configLoaded]);
+    useEffect(() => applyLayoutToDocument(base), [base, configLoaded]);
     useEffect(() => {
       applyCustomLayout(customOn ? custom.css : null, custom.picture);
       return () => applyCustomLayout(null, null);
@@ -2141,7 +2159,7 @@ function MainApp({
                 className={cn(
                     isPhone
                         ? "flex w-full"
-                        : "fixed z-[94] bottom-[136px] left-1/2 -translate-x-1/2 flex",
+                        : "vira-device-banner fixed z-[94] bottom-[136px] left-1/2 -translate-x-1/2 flex",
                     "items-center gap-3 rounded-xl bg-[#1b1b1e] text-white text-[13px] pl-2 pr-2 py-2 shadow-lg max-w-[min(560px,calc(100vw-32px))]",
                 )}
             >
@@ -2201,7 +2219,11 @@ function MainApp({
                         >
                             {pages}
                         </MobileShell>
-                    ) : layout === "studio" ? (
+                    ) : base === "scratch" ? (
+        <FreeShell {...shellProps} name={profile.displayName} player={<PlayerBar {...playerProps} variant="free" />}>
+          {pages}
+        </FreeShell>
+      ) : layout === "studio" ? (
                         <div className="vira-app h-full w-full bg-app text-primary flex flex-col overflow-hidden">
                             <div className="flex-1 min-h-0 flex">
                                 <StudioSidebar
@@ -2234,28 +2256,14 @@ function MainApp({
                         </div>
                     ) : (
                         <div className="vira-app h-full w-full bg-app text-primary flex overflow-hidden">
-                            <Sidebar
-                                route={route}
-                                overlay={overlay}
-                                config={config}
-                                playlists={playlists}
-                                initial={profile.initial}
-                                avatar={profile.avatar}
-                                onNavigate={navigate}
-                                onOpen={setOverlay}
-                            />
                             <div className="vira-content flex-1 min-w-0 flex flex-col">
-                                <TitleBar
-                                    canBack={shellProps.canBack}
-                                    canForward={shellProps.canForward}
-                                    onBack={shellProps.onBack}
-                                    onForward={shellProps.onForward}
-                                />
-                                <main className="vira-page flex-1 min-h-0 mr-2 rounded-2xl overflow-hidden bg-panel relative">
+                                <ClassicNav {...shellProps} />
+                                <main className="vira-page flex-1 min-h-0 overflow-hidden relative">
                                     {pages}
                                 </main>
-                                <PlayerBar {...playerProps} />
+                                <Shelf {...shellProps} />
                             </div>
+                            <PlayerBar {...playerProps} variant="deck" />
                         </div>
                     )}
 
@@ -2480,7 +2488,7 @@ function MainApp({
                     {notice && (
                         <div
                             role="status"
-                            className="fixed z-[95] bottom-24 left-1/2 -translate-x-1/2 rounded-xl bg-[#1b1b1e] text-white text-[13px] font-medium px-4 py-2.5 shadow-lg"
+                            className="vira-notice fixed z-[95] bottom-24 left-1/2 -translate-x-1/2 rounded-xl bg-[#1b1b1e] text-white text-[13px] font-medium px-4 py-2.5 shadow-lg"
                         >
                             {notice}
                         </div>

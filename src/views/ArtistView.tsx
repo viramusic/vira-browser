@@ -110,7 +110,7 @@ export default function ArtistBrowser({ children }: { children: ReactNode }) {
                     label={page.name}
                     className="items-center justify-center sm:p-5 !z-[80]"
                 >
-                    <div className="relative flex flex-col bg-panel text-primary w-full max-w-[960px] h-full sm:max-h-[86vh] sm:rounded-2xl overflow-hidden shadow-dialog">
+                    <div className="vira-artist-page relative flex flex-col bg-panel text-primary w-full max-w-[960px] h-full sm:max-h-[86vh] sm:rounded-2xl overflow-hidden shadow-dialog">
                         <header className="flex items-center gap-3 px-4 py-3 border-b border-subtle pt-[max(12px,env(safe-area-inset-top))]">
                             {stack.length > 1 && (
                                 <button
@@ -237,7 +237,7 @@ function Overview({
     ];
     return (
         <>
-            <div className="relative isolate overflow-hidden flex flex-wrap items-center gap-5 sm:gap-8 p-5 sm:p-9 bg-elevated">
+            <div className="vira-artist-header relative isolate overflow-hidden flex flex-wrap items-center gap-5 sm:gap-8 p-5 sm:p-9 bg-elevated">
                 {artist.image && (
                     <img
                         alt=""
@@ -254,7 +254,7 @@ function Overview({
                     <p className="text-xs font-semibold uppercase tracking-[0.18em]">
                         Artist
                     </p>
-                    <h1 className="text-3xl sm:text-5xl font-bold tracking-tight break-words mt-2">
+                    <h1 className="vira-artist-name text-3xl sm:text-5xl font-bold tracking-tight break-words mt-2">
                         {artist.name}
                     </h1>
                     <div className="flex flex-wrap gap-2 mt-5">

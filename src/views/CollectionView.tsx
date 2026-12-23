@@ -91,7 +91,7 @@ export default function CollectionView({
   const name = builtIn ? BUILT_IN[builtIn].name : mix ? mix.name : playlist!.name;
   const description = mix ? `Made for you: ${mix.artist} and artists like them. Refreshes every day.` : playlist?.description;
   const empty = all.length === 0;
-  const tint = builtIn
+  const tint = layout === "classic" ? "transparent" : builtIn
     ? `color-mix(in srgb, ${collectionTint(builtIn)} var(--tint), var(--bg-panel))`
     : "color-mix(in srgb, var(--accent-strong) 26%, var(--bg-panel))";
 
@@ -167,24 +167,24 @@ export default function CollectionView({
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="min-h-full flex flex-col p-6" style={{ backgroundImage: `linear-gradient(${tint}, ${tint} 90px, transparent 230px)` }}>
-        <div className="flex items-end gap-5">
+      <div className="vira-collection min-h-full flex flex-col p-6" style={{ backgroundImage: `linear-gradient(${tint}, ${tint} 90px, transparent 230px)` }}>
+        <div className="vira-collection-header flex items-end gap-5">
           {builtIn ? (
-            <CollectionArt kind={builtIn} className="w-[140px] shrink-0 rounded-lg overflow-hidden" />
+            <CollectionArt kind={builtIn} className="vira-collection-cover w-[140px] shrink-0 rounded-lg overflow-hidden" />
           ) : (
-            <PlaylistArt cover={mix ? mix.cover : playlist!.cover} className="w-[140px] shrink-0 rounded-lg" />
+            <PlaylistArt cover={mix ? mix.cover : playlist!.cover} className="vira-collection-cover w-[140px] shrink-0 rounded-lg" />
           )}
           <div className="min-w-0">
             {mix && <p className="text-[12px] font-semibold uppercase tracking-wide text-primary/70">Mix</p>}
-            <h1 className={layout === "studio" ? "display text-[60px] leading-[1.05] text-primary truncate" : "text-[46px] leading-[1.15] font-bold tracking-[-0.04em] text-primary truncate"}>{name}</h1>
+            <h1 className={layout === "studio" ? "vira-collection-title display text-[60px] leading-[1.05] text-primary truncate" : "vira-collection-title text-[46px] leading-[1.15] font-bold tracking-[-0.04em] text-primary truncate"}>{name}</h1>
             {description && <p className="text-[13px] text-primary/70 truncate mt-1">{description}</p>}
-            <p className="text-[13px] text-primary/75 mt-1">
+            <p className="vira-collection-info text-[13px] text-primary/75 mt-1">
               <span className="text-[16px]">{mix ? "Vira" : ownerName}</span> · {all.length} {all.length === 1 ? "track" : "tracks"} · {totalTime(all)}
             </p>
           </div>
         </div>
 
-        <div className="mt-4 flex items-center gap-2 flex-wrap">
+        <div className="vira-collection-tools mt-4 flex items-center gap-2 flex-wrap">
           <button disabled={list.length === 0} onClick={() => playTracks(list)} className="btn btn-accent px-5">
             <Play size={14} fill="currentColor" /> Play all
           </button>
@@ -268,7 +268,7 @@ export default function CollectionView({
             )}
           </div>
         ) : (
-          <div className="mt-8 -mx-2">
+          <div className="vira-collection-songs mt-8 -mx-2">
             {list.map((t, i) => {
               const extra = playlist && {
                 label: "Remove from playlist",
@@ -279,23 +279,23 @@ export default function CollectionView({
                 onContextMenu={(e) => openTrackMenu(e, t, extra)}
                 key={`${t.rowId ?? t.id}-${i}`}
                 onDoubleClick={() => (doubleClickAction === "play" ? playTracks(list, i) : play(t, doubleClickAction))}
-                className="group grid grid-cols-[32px_44px_minmax(0,1.6fr)_minmax(0,1fr)_48px_28px] items-center gap-3 px-2 py-1.5 rounded-xl hover:bg-hover transition-colors"
+                className="vira-track group grid grid-cols-[32px_44px_minmax(0,1.6fr)_minmax(0,1fr)_48px_28px] items-center gap-3 px-2 py-1.5 rounded-xl hover:bg-hover transition-colors"
               >
                 <button
                   onClick={() => playTracks(list, i)}
                   aria-label={`Play ${t.title}`}
-                  className="h-8 rounded-lg flex items-center justify-center text-[13px] tabular-nums text-muted"
+                  className="vira-track-number h-8 rounded-lg flex items-center justify-center text-[13px] tabular-nums text-muted"
                 >
                   <span className="group-hover:hidden">{i + 1}</span>
                   <Play size={14} fill="currentColor" className="hidden group-hover:block text-primary" />
                 </button>
-                <TrackArt cover={t.cover} className="w-11 h-11 rounded-lg" />
+                <TrackArt cover={t.cover} className="vira-track-cover w-11 h-11 rounded-lg" />
                 <div className="min-w-0">
-                  <div className={cn("text-[14px] font-medium truncate", currentTrackId === t.id ? "text-accent" : "text-primary")}>{t.title}</div>
-                  <div className="text-[13px] text-muted truncate mt-0.5"><ArtistLink name={t.artist} /></div>
+                  <div className={cn("vira-track-title text-[14px] font-medium truncate", currentTrackId === t.id ? "text-accent" : "text-primary")}>{t.title}</div>
+                  <div className="vira-track-artist text-[13px] text-muted truncate mt-0.5"><ArtistLink name={t.artist} /></div>
                 </div>
-                <div className="text-[13px] text-muted truncate">{t.album}</div>
-                <div className="text-[13px] text-muted tabular-nums text-right">{formatTime(t.duration)}</div>
+                <div className="vira-track-album text-[13px] text-muted truncate">{t.album}</div>
+                <div className="vira-track-time text-[13px] text-muted tabular-nums text-right">{formatTime(t.duration)}</div>
                 <TrackMenu track={t} remove={extra} />
               </div>
               );
