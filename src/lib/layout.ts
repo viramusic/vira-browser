@@ -6,5 +6,5 @@ export const LayoutContext = createContext<LayoutId>("classic");
 export const useLayout = () => useContext(LayoutContext);
 
 export function applyLayoutToDocument(layout: LayoutId): void {
-  document.documentElement.dataset.layout = layout;
+    document.documentElement.dataset.layout = layout;
 }

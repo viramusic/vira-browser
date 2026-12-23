@@ -7,20 +7,21 @@ import "./styles/index.css";
 
 // No browser menu (Back, Reload, Print…). Text fields keep theirs for copy and paste.
 document.addEventListener("contextmenu", (e) => {
-  if (!(e.target as Element).closest?.("input, textarea")) e.preventDefault();
+    if (!(e.target as Element).closest?.("input, textarea")) e.preventDefault();
 });
 
-const isMini = new URLSearchParams(window.location.search).get("window") === "mini";
+const isMini =
+    new URLSearchParams(window.location.search).get("window") === "mini";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    {isMini ? (
-      <MiniPlayer />
-    ) : (
-      <>
-        <App />
-        <UpdatePrompt />
-      </>
-    )}
-  </React.StrictMode>,
+    <React.StrictMode>
+        {isMini ? (
+            <MiniPlayer />
+        ) : (
+            <>
+                <App />
+                <UpdatePrompt />
+            </>
+        )}
+    </React.StrictMode>,
 );

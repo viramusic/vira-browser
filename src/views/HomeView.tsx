@@ -1,5 +1,5 @@
 import ArtistLink from "@/components/ArtistLink";
-﻿import { Check, ChevronLeft, ChevronRight, ListPlus, Play, SlidersHorizontal } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, ListPlus, Play, SlidersHorizontal } from "lucide-react";
 import TrackArt from "@/components/TrackArt";
 import { useEffect, useRef, useState } from "react";
 import WaveCanvas from "@/components/WaveCanvas";

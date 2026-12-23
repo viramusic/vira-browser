@@ -21,8 +21,24 @@ export function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
-/** Where the Vira API lives. Set VITE_VIRA_API_BASE=http://localhost:3000 to use one on this PC. */
-export const API_ORIGIN: string = ((import.meta as any).env?.VITE_VIRA_API_BASE || "https://api.vira.wtf").replace(/\/+$/, "");
+const API_HOST = "https://api.vira.wtf";
+
+/**
+ * Where the Vira API lives. On the web it's the same origin: the host proxies /api to the
+ * backend, so the API's address isn't exposed. The desktop app has no proxy, so it talks to
+ * the API directly. Set VITE_VIRA_API_BASE to override either.
+ */
+export const API_ORIGIN: string = (
+  import.meta.env.VITE_VIRA_API_BASE ||
+  (isTauri() ? API_HOST : "")
+).replace(/\/+$/, "");
+
+/** The WebSocket address for an API path, on the same origin when the API is proxied. */
+export function apiSocketUrl(path: string): string {
+  if (API_ORIGIN) return `${API_ORIGIN.replace(/^http/, "ws")}${path}`;
+  const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${scheme}//${window.location.host}${path}`;
+}
 
 /** Local files have no cover. Older versions gave them a random photo, which may still be saved; drop it. */
 export function trackCover(id: string, cover?: string | null): string {
@@ -31,7 +47,12 @@ export function trackCover(id: string, cover?: string | null): string {
 }
 
 /** The API gives its own files as paths, and everything else as full addresses. */
-export const mediaUrl = (url: string) => (url.startsWith("/") ? API_ORIGIN + url : url);
+export function mediaUrl(url: string): string {
+  if (url.startsWith("/")) return API_ORIGIN + url;
+  // Keep the API's own files on the proxy too, even if the server wrote its full address.
+  if (!API_ORIGIN && url.startsWith(API_HOST)) return url.slice(API_HOST.length);
+  return url;
+}
 
 /** YouTube's 320×180 cover instead of the 1280×720 one, which takes 16 times the memory. */
 export const smallCover = (url: string) =>

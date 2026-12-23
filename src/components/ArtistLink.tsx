@@ -1,6 +1,6 @@
 import ArtistAvatar from "@/components/ArtistAvatar";
 import { createContext, Fragment, useContext } from "react";
-import { mainArtist, splitArtists } from "@/lib/artists";
+import { cleanArtistName, mainArtist, splitArtists } from "@/lib/artists";
 
 export const ArtistContext = createContext<(name: string) => void>(() => {});
 
@@ -9,11 +9,12 @@ const NOT_AN_ARTIST = /^(unknown( artist)?|local file|various artists)$/i;
 /** A song's artists, each one a link to their own page: "Drake, Future" is two links. */
 export default function ArtistLink({ name, photo }: { name: string; photo?: boolean }) {
   const open = useContext(ArtistContext);
-  if (!name || NOT_AN_ARTIST.test(name)) return <>{name}</>;
-  const artists = splitArtists(name);
+  const display = cleanArtistName(name);
+  if (!display || NOT_AN_ARTIST.test(display)) return <>{display}</>;
+  const artists = splitArtists(display);
   return (
     <>
-      {photo && <ArtistAvatar name={mainArtist(name)} className="w-4 h-4 text-[8px] mr-1.5" />}
+      {photo && <ArtistAvatar name={mainArtist(display)} className="w-4 h-4 text-[8px] mr-1.5" />}
       {artists.map((artist, i) => (
         <Fragment key={artist}>
           {i > 0 && ", "}

@@ -2,7 +2,7 @@ import ArtistAvatar from "@/components/ArtistAvatar";
 import ArtistLink from "@/components/ArtistLink";
 import { useContext } from "react";
 import { ArtistContext } from "@/components/ArtistLink";
-﻿import { CheckCircle2, Clock, LayoutGrid, List, Loader2, Plus, Search, Upload } from "lucide-react";
+import { CheckCircle2, Clock, LayoutGrid, List, Loader2, Plus, Search, Upload } from "lucide-react";
 import { useMemo, useState, type ComponentType } from "react";
 import type { BuiltInCollection, Track } from "@/types";
 import { cn } from "@/lib/utils";

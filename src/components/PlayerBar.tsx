@@ -1,5 +1,5 @@
 import ArtistLink from "@/components/ArtistLink";
-﻿import {
+import {
   Pause,
   Play,
   SkipBack,
@@ -20,13 +20,12 @@ import ArtistLink from "@/components/ArtistLink";
   Sparkles,
   Plus,
   PictureInPicture2,
-  Clapperboard,
-  Loader2,
   Users,
 } from "lucide-react";
 import { openTrackMenu } from "@/components/TrackMenu";
 import { useTime } from "@/lib/clock";
 import TrackArt from "@/components/TrackArt";
+import VideoButton from "@/components/VideoButton";
 import WindowControls from "@/components/WindowControls";
 import { useMemo, useState } from "react";
 import type { Track } from "@/types";
@@ -429,13 +428,15 @@ export default function PlayerBar({
 
         {/* Right: extras + volume */}
         <div className="relative flex items-center justify-end gap-1 w-[280px] shrink-0">
-          {video !== "none" &&
-            iconBtn(
-              video === "on" ? "Switch to audio" : "Switch to music video",
-              video === "on",
-              video === "loading" ? () => {} : onToggleVideo,
-              video === "loading" ? <Loader2 size={16} className="animate-spin" /> : <Clapperboard size={16} />,
-            )}
+          <VideoButton
+            state={video}
+            onToggle={onToggleVideo}
+            onPrepare={onPrepareVideo}
+            size={16}
+            gap={16}
+            padding="p-1.5"
+            activeBg={false}
+          />
           {iconBtn("Listen together", listeners > 0, onListenTogether, <ListenIcon size={16} count={listeners} />)}
           {iconBtn("Mini player", miniPlayer, onToggleMiniPlayer, <PictureInPicture2 size={16} />)}
           {iconBtn("Lyrics", showLyrics, onToggleLyrics, <Mic2 size={16} />)}
@@ -559,22 +560,13 @@ export default function PlayerBar({
 
       {/* Right: volume + queue */}
       <div className="w-[30%] min-w-0 flex items-center justify-end gap-2">
-        {video !== "none" && (
-          <button
-            aria-label={video === "on" ? "Switch to audio" : "Switch to music video"}
-            title={video === "on" ? "Switch to audio" : "Switch to music video"}
-            disabled={video === "loading"}
-            onClick={onToggleVideo}
-            onMouseEnter={video === "available" ? onPrepareVideo : undefined}
-            onFocus={video === "available" ? onPrepareVideo : undefined}
-            className={cn(
-              "p-2 rounded-md transition-colors",
-              video === "on" ? "text-accent bg-accent-soft" : "text-muted hover:text-primary",
-            )}
-          >
-            {video === "loading" ? <Loader2 size={18} className="animate-spin" /> : <Clapperboard size={18} />}
-          </button>
-        )}
+        <VideoButton
+          state={video}
+          onToggle={onToggleVideo}
+          onPrepare={onPrepareVideo}
+          size={18}
+          gap={8}
+        />
         <button
           aria-label="Listen together"
           aria-pressed={listeners > 0}

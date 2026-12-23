@@ -1,5 +1,6 @@
 import type { Track } from "@/types";
 import { searchJamendoTracks, getJamendoTrending } from "@/lib/viraApi";
+import { cleanArtistName } from "@/lib/artists";
 
 type AudiusTrack = {
   id: string;
@@ -34,13 +35,13 @@ async function getAudiusHost(): Promise<string> {
   }
 }
 
-function mapTrack(t: AudiusTrack, host: string): Track {
+function mapAudiusTrack(t: AudiusTrack, host: string): Track {
   const cover =
     t.artwork?.["480x480"] ||
     t.artwork?.["1000x1000"] ||
     t.artwork?.["150x150"] ||
     `https://picsum.photos/seed/audius-${encodeURIComponent(t.id)}/400/400`;
-  const artist = t.user?.name || t.user?.handle || "Unknown Artist";
+  const artist = cleanArtistName(t.user?.name || t.user?.handle || "Unknown Artist", t.title);
   const streamUrl =
     t.stream?.url ||
     `${host}/v1/tracks/${encodeURIComponent(t.id)}/stream?app_name=Vira`;
@@ -73,7 +74,7 @@ export async function searchOnlineTracks(query: string, limit = 20): Promise<Tra
   if (!res.ok) throw new Error(`Search failed (${res.status})`);
   const json = (await res.json()) as { data?: AudiusTrack[] };
   const items = Array.isArray(json.data) ? json.data : [];
-  return items.map((t) => mapTrack(t, host));
+  return items.map((t) => mapAudiusTrack(t, host));
 }
 
 export async function getTrendingTracks(limit = 20): Promise<Track[]> {
@@ -91,5 +92,5 @@ export async function getTrendingTracks(limit = 20): Promise<Track[]> {
   if (!res.ok) throw new Error(`Trending failed (${res.status})`);
   const json = (await res.json()) as { data?: AudiusTrack[] };
   const items = Array.isArray(json.data) ? json.data : [];
-  return items.map((t) => mapTrack(t, host));
+  return items.map((t) => mapAudiusTrack(t, host));
 }

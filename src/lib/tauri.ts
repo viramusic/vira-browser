@@ -33,7 +33,8 @@ function saveLocalConfig(config: AppConfig): void {
   localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
 }
 
-async function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+/** Calls a Tauri command. Only use when `isTauri()` is true. */
+export async function invokeTauri<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<T>(cmd, args);
 }
@@ -41,7 +42,7 @@ async function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>): Prom
 export async function getConfig(): Promise<AppConfig> {
   if (!isTauri()) return loadLocalConfig();
   try {
-    return normalizeConfig(await tauriInvoke<Partial<AppConfig>>("get_config"));
+    return normalizeConfig(await invokeTauri<Partial<AppConfig>>("get_config"));
   } catch {
     return loadLocalConfig();
   }
@@ -53,7 +54,7 @@ export async function saveConfig(config: AppConfig): Promise<AppConfig> {
     return config;
   }
   try {
-    return await tauriInvoke<AppConfig>("save_config", { config });
+    return await invokeTauri<AppConfig>("save_config", { config });
   } catch {
     saveLocalConfig(config);
     return config;
@@ -63,20 +64,20 @@ export async function saveConfig(config: AppConfig): Promise<AppConfig> {
 export async function applyWaveConfig(config: WaveConfig): Promise<WaveConfig> {
   if (!isTauri()) return config;
   try {
-    return await tauriInvoke<WaveConfig>("apply_wave_config", { config });
+    return await invokeTauri<WaveConfig>("apply_wave_config", { config });
   } catch {
     return config;
   }
 }
 
 export async function setMiniPlayer(visible: boolean): Promise<void> {
-  if (isTauri()) return tauriInvoke("set_mini_player", { visible });
+  if (isTauri()) return invokeTauri("set_mini_player", { visible });
   // Browser preview: show it in a popup.
   if (visible) window.open("/?window=mini", "vira_mini", "width=340,height=100");
 }
 
 export async function showMainWindow(): Promise<void> {
-  if (isTauri()) await tauriInvoke("show_main_window");
+  if (isTauri()) await invokeTauri("show_main_window");
 }
 
 export async function setDiscordRpc(
@@ -88,7 +89,7 @@ export async function setDiscordRpc(
 ): Promise<void> {
   if (!isTauri()) return;
   try {
-    await tauriInvoke("set_discord_rpc", {
+    await invokeTauri("set_discord_rpc", {
       enabled,
       trackTitle: trackTitle ?? null,
       artist: artist ?? null,

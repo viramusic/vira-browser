@@ -9,7 +9,7 @@ npm install
 cp .env.example .env
 ```
 
-Set `VITE_VIRA_API_BASE` to your API URL (for example `https://api.vira.wtf`).
+By default the browser talks to this site's own `/api` path, which is proxied to the API (Vite dev server, `vercel.json`, and `public/_redirects`). Set `VITE_VIRA_API_BASE` only to call an API directly instead.
 
 ## Dev
 
