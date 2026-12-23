@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
-import HalftoneArt from "@/components/HalftoneArt";
-import WindowControls from "@/components/WindowControls";
-import { ViraMark } from "@/components/Icons";
+import AuthFrame from "@/components/AuthFrame";
 import { saveProfile } from "@/lib/profile";
 import { isTauri } from "@/lib/utils";
 import { apiLogin, apiRegister, cancelOAuth, consumeOAuthCallback, isValidEmail, linkOAuth, LinkRequiredError, passwordStrength, signInWithOAuth, type AuthUser, type OAuthLink } from "@/lib/auth";
@@ -244,123 +242,112 @@ export default function AuthView({ onAuthenticated }: Props) {
   );
 
   return (
-    <div className="relative h-full w-full bg-app text-primary overflow-hidden">
-      <HalftoneArt className="absolute left-0 top-0 h-full w-1/2 text-primary opacity-30 max-lg:hidden" />
-      <div className="absolute top-0 inset-x-0 h-12 z-20 flex items-start pt-1 pr-1">
-        <ViraMark size={34} className="absolute left-6 top-6" />
-        <div data-tauri-drag-region className="drag-region flex-1 h-full" />
-        <WindowControls />
-      </div>
+    <AuthFrame step={mode}>
+      <h1 className="text-[24px] font-bold tracking-[-0.035em]">{COPY[mode].title}</h1>
+      <p className="mt-1.5 mb-6 text-[14px] text-muted">
+        {mode === "link" && link ? (
+          <>
+            <span className="text-primary font-medium break-all">{link.email}</span> is already used by a Vira account. Enter your Vira password to link {linkName} to it.
+          </>
+        ) : (
+          COPY[mode].sub
+        )}
+      </p>
 
-      <div className="relative h-full lg:ml-[50%] overflow-y-auto flex">
-        <div key={mode} className="m-auto w-full max-w-[408px] px-6 py-16 animate-fade-in">
-          <h1 className="text-[24px] font-bold tracking-[-0.035em]">{COPY[mode].title}</h1>
-          <p className="mt-1.5 mb-6 text-[14px] text-muted">
-            {mode === "link" && link ? (
-              <>
-                <span className="text-primary font-medium break-all">{link.email}</span> is already used by a Vira account. Enter your Vira password to link {linkName} to it.
-              </>
-            ) : (
-              COPY[mode].sub
-            )}
-          </p>
+      {mode === "login" && (
+        <>
+          {oauth}
+          <form onSubmit={handleLogin} className="space-y-4">
+            {emailField}
+            <Field
+              label="Password"
+              action={
+                <button type="button" onClick={() => go("forgot")} className="text-[13px] text-muted hover:text-primary">
+                  Forgot password?
+                </button>
+              }
+            >
+              <PasswordInput label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+            </Field>
+            {problem}
+            {submit("Sign in", "Signing in…")}
+          </form>
+          {switchTo("New to Vira?", "Create account", "register")}
+        </>
+      )}
 
-          {mode === "login" && (
-            <>
-              {oauth}
-              <form onSubmit={handleLogin} className="space-y-4">
-                {emailField}
-                <Field
-                  label="Password"
-                  action={
-                    <button type="button" onClick={() => go("forgot")} className="text-[13px] text-muted hover:text-primary">
-                      Forgot password?
-                    </button>
-                  }
-                >
-                  <PasswordInput label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
-                </Field>
-                {problem}
-                {submit("Sign in", "Signing in…")}
-              </form>
-              {switchTo("New to Vira?", "Create account", "register")}
-            </>
-          )}
+      {mode === "register" && (
+        <>
+          {oauth}
+          <form onSubmit={handleCredentials} className="space-y-4">
+            {emailField}
+            <Field label="Password" hint={password ? strength.message : "At least 8 characters, with letters and numbers."}>
+              <PasswordInput label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+            </Field>
+            <Field label="Confirm password">
+              <PasswordInput label="Confirm password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
+            </Field>
+            {problem}
+            {submit("Continue", "Continue")}
+          </form>
+          {switchTo("Already have an account?", "Sign in", "login")}
+        </>
+      )}
 
-          {mode === "register" && (
-            <>
-              {oauth}
-              <form onSubmit={handleCredentials} className="space-y-4">
-                {emailField}
-                <Field label="Password" hint={password ? strength.message : "At least 8 characters, with letters and numbers."}>
-                  <PasswordInput label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
-                </Field>
-                <Field label="Confirm password">
-                  <PasswordInput label="Confirm password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
-                </Field>
-                {problem}
-                {submit("Continue", "Continue")}
-              </form>
-              {switchTo("Already have an account?", "Sign in", "login")}
-            </>
-          )}
-
-          {mode === "profile" && (
-            <>
-              <form onSubmit={handleCreate} className="space-y-4">
-                <Field label="Username (@handle)" hint="Letters, numbers, dots, dashes and underscores.">
-                  <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[14px] text-muted">@</span>
-                    <input
-                      autoFocus
-                      value={username}
-                      maxLength={40}
-                      spellCheck={false}
-                      onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ""))}
-                      aria-label="Username"
-                      className={`${inputClass} pl-9`}
-                    />
-                  </div>
-                </Field>
-                <Field label="Display name">
-                  <input value={displayName} maxLength={40} onChange={(e) => setDisplayName(e.target.value)} placeholder={username} aria-label="Display name" className={inputClass} />
-                </Field>
-                {problem}
-                <div className="grid grid-cols-[110px_1fr] gap-2.5">
-                  <button type="button" onClick={() => setMode("register")} className="btn h-11 rounded-xl text-[14px] bg-transparent border border-[color:var(--border-subtle)] hover:bg-hover">
-                    <ArrowLeft size={16} /> Back
-                  </button>
-                  {submit("Create account", "Creating…")}
-                </div>
-              </form>
-              {switchTo("Already have an account?", "Sign in", "login")}
-            </>
-          )}
-
-          {mode === "link" && link && (
-            <>
-              <form onSubmit={handleLink} className="space-y-4">
-                <input type="email" value={link.email} readOnly hidden autoComplete="username" />
-                <Field label="Vira password" hint={`Next time, you can sign in with ${linkName} or your password.`}>
-                  <PasswordInput autoFocus label="Vira password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
-                </Field>
-                {problem}
-                {submit(`Link ${linkName} and sign in`, "Linking…")}
-              </form>
-              {switchTo(`Don't want to link ${linkName}?`, "Back to sign in", "login")}
-            </>
-          )}
-
-          {mode === "forgot" && (
-            <>
-              <p className="text-[14px] leading-6">If you linked Google or Discord to the same email, you can sign in with that instead.</p>
-              <button type="button" onClick={() => go("login")} className="btn h-11 w-full rounded-xl mt-5 text-[14px]">
-                <ArrowLeft size={16} /> Back to sign in
+      {mode === "profile" && (
+        <>
+          <form onSubmit={handleCreate} className="space-y-4">
+            <Field label="Username (@handle)" hint="Letters, numbers, dots, dashes and underscores.">
+              <div className="relative">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[14px] text-muted">@</span>
+                <input
+                  autoFocus
+                  value={username}
+                  maxLength={40}
+                  spellCheck={false}
+                  onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ""))}
+                  aria-label="Username"
+                  className={`${inputClass} pl-9`}
+                />
+              </div>
+            </Field>
+            <Field label="Display name">
+              <input value={displayName} maxLength={40} onChange={(e) => setDisplayName(e.target.value)} placeholder={username} aria-label="Display name" className={inputClass} />
+            </Field>
+            {problem}
+            <div className="grid grid-cols-[110px_1fr] gap-2.5">
+              <button type="button" onClick={() => setMode("register")} className="btn h-11 rounded-xl text-[14px] bg-transparent border border-[color:var(--border-subtle)] hover:bg-hover">
+                <ArrowLeft size={16} /> Back
               </button>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+              {submit("Create account", "Creating…")}
+            </div>
+          </form>
+          {switchTo("Already have an account?", "Sign in", "login")}
+        </>
+      )}
+
+      {mode === "link" && link && (
+        <>
+          <form onSubmit={handleLink} className="space-y-4">
+            <input type="email" value={link.email} readOnly hidden autoComplete="username" />
+            <Field label="Vira password" hint={`Next time, you can sign in with ${linkName} or your password.`}>
+              <PasswordInput autoFocus label="Vira password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+            </Field>
+            {problem}
+            {submit(`Link ${linkName} and sign in`, "Linking…")}
+          </form>
+          {switchTo(`Don't want to link ${linkName}?`, "Back to sign in", "login")}
+        </>
+      )}
+
+      {mode === "forgot" && (
+        <>
+          <p className="text-[14px] leading-6">If you linked Google or Discord to the same email, you can sign in with that instead.</p>
+          <button type="button" onClick={() => go("login")} className="btn h-11 w-full rounded-xl mt-5 text-[14px]">
+            <ArrowLeft size={16} /> Back to sign in
+          </button>
+        </>
+      )}
+    </AuthFrame>
   );
 }

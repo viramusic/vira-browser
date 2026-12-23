@@ -22,6 +22,7 @@ import CollectionView from "@/views/CollectionView";
 import SettingsModal from "@/views/SettingsModal";
 import ProfileModal from "@/views/ProfileModal";
 import AuthView from "@/views/AuthView";
+import VerifyEmailView from "@/views/VerifyEmailView";
 import OnboardingView from "@/views/OnboardingView";
 import { findVideo, getVideoStreams, prepareVideo, type VideoStreams } from "@/lib/video";
 import { linkFor, linkFromAddress, loadSharedPlaylist, loadSharedTrack, parseLink, shareId, type SharedPlaylist } from "@/lib/share";
@@ -45,7 +46,7 @@ import Holiday, { isHolidaySeason } from "@/components/Holiday";
 import type { Mix } from "@/lib/mixes";
 import { DEFAULT_CONFIG, type AppConfig, type Track, type Route, type WaveConfig } from "@/types";
 import { API_ORIGIN, mediaUrl, clamp, cn, trackCover, uid } from "@/lib/utils";
-import { clearSession, getSessionUser, type AuthUser } from "@/lib/auth";
+import { clearSession, getSessionUser, refreshUser, type AuthUser } from "@/lib/auth";
 import { getOnboardingState, getSimilarTracks, postListeningHistory, authHeaders } from "@/lib/viraApi";
 import { isTauri } from "@/lib/utils";
 import { ActionsProvider, type Actions } from "@/lib/actions";
@@ -87,13 +88,16 @@ export default function App() {
       if (!mounted) return;
       setAuthUser(u);
       setAuthChecked(true);
+      // The saved copy may be old: they may have confirmed their email or set a password elsewhere.
+      if (u) void refreshUser().then((fresh) => { if (mounted && fresh) setAuthUser((now) => (now?.id === fresh.id ? fresh : now)); }).catch(() => {});
     }).catch(() => { if (mounted) setAuthChecked(true); });
     return () => { mounted = false; };
   }, []);
 
+  const mustVerify = authUser?.emailVerified === false;
   useEffect(() => {
     let mounted = true;
-    if (!authUser) {
+    if (!authUser || mustVerify) {
       setNeedsOnboarding(false);
       setOnboardingChecked(true);
       return;
@@ -116,7 +120,7 @@ export default function App() {
       }
     })();
     return () => { mounted = false; };
-  }, [authUser?.id]);
+  }, [authUser?.id, mustVerify]);
 
   const handleLogout = useCallback(async () => {
     await clearSession();
@@ -150,6 +154,9 @@ export default function App() {
   if (!authUser) {
     return <AuthView onAuthenticated={setAuthUser} />;
   }
+  if (mustVerify) {
+    return <VerifyEmailView user={authUser} onLogout={handleLogout} onUser={(u) => (u ? setAuthUser(u) : void handleLogout())} />;
+  }
   if (!onboardingChecked) {
     return <div className="h-full w-full bg-app" />;
   }
@@ -157,18 +164,20 @@ export default function App() {
     return <OnboardingView user={authUser} onDone={handleOnboardingDone} />;
   }
 
-  return <MainApp key={authUser?.email ?? "guest"} authUser={authUser} onLogout={handleLogout} />;
+  return <MainApp key={authUser?.email ?? "guest"} authUser={authUser} onUser={setAuthUser} onLogout={handleLogout} />;
 }
 
 /** How many seconds before a crossfade the next song starts loading. */
 const PREPARE_AHEAD = 30;
 
-function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: () => Promise<void> }) {
+function MainApp({ authUser, onUser, onLogout }: { authUser: AuthUser | null; onUser: (user: AuthUser) => void; onLogout: () => Promise<void> }) {
   const [config, setConfig] = useState<AppConfig>(DEFAULT_CONFIG);
   const [configLoaded, setConfigLoaded] = useState(false);
   const [nav, setNav] = useState<{ stack: Route[]; at: number }>({ stack: [{ view: "home" }], at: 0 });
   const route = nav.stack[nav.at];
   const [overlay, setOverlay] = useState<"search" | "settings" | "profile" | null>(null);
+  const [toAccount, setToAccount] = useState(false); // open Settings at the account section
+  const [passwordLater, setPasswordLater] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const userId = authUser?.id ?? null;
@@ -1726,6 +1735,8 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
       )}
       {overlay === "settings" && (
         <SettingsModal
+          startAt={toAccount ? "account" : undefined}
+          onUser={onUser}
           config={config}
           authUser={authUser}
           profile={profile}
@@ -1734,7 +1745,10 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
           onLogout={onLogout}
           onUpdateConfig={updateConfig}
           onNotice={setNotice}
-          onClose={() => setOverlay(null)}
+          onClose={() => {
+            setOverlay(null);
+            setToAccount(false);
+          }}
         />
       )}
       {overlay === "profile" && (
@@ -1757,6 +1771,32 @@ function MainApp({ authUser, onLogout }: { authUser: AuthUser | null; onLogout: 
           onSetOpen={listening.setOpen}
           onClose={() => setListenOpen(false)}
         />
+      )}
+      {authUser?.hasPassword === false && !passwordLater && !overlay && !devices.askSwitch && !listenOpen && (
+        <Backdrop onClose={() => setPasswordLater(true)} label="Set a password" className="items-center justify-center p-6">
+          <div className="relative w-full max-w-[380px] rounded-2xl bg-surface p-5 shadow-dialog animate-scale-in">
+            <h2 className="text-[17px] font-semibold tracking-[-0.02em]">Set a password</h2>
+            <p className="text-[13px] leading-5 text-muted mt-1.5">
+              You sign in with {authUser.provider === "discord" ? "Discord" : "Google"}. Your account needs its own password too, so you can still get in if you lose that.
+            </p>
+            <div className="flex justify-end gap-2 mt-5">
+              <button onClick={() => setPasswordLater(true)} className="btn">
+                Later
+              </button>
+              <button
+                autoFocus
+                onClick={() => {
+                  setPasswordLater(true);
+                  setToAccount(true);
+                  setOverlay("settings");
+                }}
+                className="btn btn-accent"
+              >
+                Open account settings
+              </button>
+            </div>
+          </div>
+        </Backdrop>
       )}
       {devices.askSwitch && (
         <Backdrop onClose={devices.dismissSwitch} label="Switch device" className="items-center justify-center p-6">

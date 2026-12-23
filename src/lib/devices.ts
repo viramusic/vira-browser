@@ -9,6 +9,9 @@ export type RemotePlayback = { deviceName: string; track: Track; position: numbe
 
 type NowPlaying = { deviceId: string; deviceName: string; track: Track; position: number; isPlaying: boolean; updatedAt: number } | null;
 
+const PLAYING_MS = 30_000;
+const IDLE_MS = 60_000;
+
 const DEVICE_NAME = isTauri() ? "Desktop app" : "Web player";
 
 function deviceId(): string {
@@ -118,10 +121,13 @@ export function useDevicePlayback({ signedIn, track, isPlaying, position, pause,
     }
   }, [signedIn, isPlaying, track?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Check in every 10 seconds: report while playing, otherwise look at the other devices.
+  // Check in now and then: report while playing, otherwise look at the other devices. Changes come in live
+  // below, so this only keeps the spot saved and notices a device that vanished.
   useEffect(() => {
     if (!signedIn) return setRemote(null);
+    let last = 0;
     const tick = () => {
+      last = Date.now();
       if (document.hidden && !live.current.isPlaying) return;
       if (live.current.isPlaying) void report(false);
       else
@@ -130,11 +136,17 @@ export function useDevicePlayback({ signedIn, track, isPlaying, position, pause,
           .catch(() => {});
     };
     tick();
-    const timer = window.setInterval(tick, 10_000);
-    window.addEventListener("focus", tick);
+    const timer = window.setInterval(() => {
+      // A little early, so a timer that's a moment off doesn't skip a turn.
+      if (Date.now() - last > (live.current.isPlaying ? PLAYING_MS : IDLE_MS) - 1000) tick();
+    }, 10_000);
+    const onFocus = () => {
+      if (Date.now() - last > 5_000) tick();
+    };
+    window.addEventListener("focus", onFocus);
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener("focus", tick);
+      window.removeEventListener("focus", onFocus);
     };
   }, [signedIn, report, take]);
 

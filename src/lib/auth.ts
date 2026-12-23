@@ -6,7 +6,13 @@ export type AuthUser = {
   name: string;
   provider: "email" | "google" | "discord";
   signedInAt: string;
+  /** False until they open the link we emailed. Missing means an older sign-in, which is fine. */
+  emailVerified?: boolean;
+  /** False for people who only sign in with Google or Discord. */
+  hasPassword?: boolean;
 };
+
+export type Inbox = { name: string; url: string };
 
 type StoredSession = { token: string; user: AuthUser; expiresAt?: string | null };
 
@@ -88,6 +94,8 @@ function normalizeUser(u: any): AuthUser {
     name: u.username || u.name || (u.email ? String(u.email).split("@")[0] : "User"),
     provider: (u.provider === "google" || u.provider === "discord" ? u.provider : "email"),
     signedInAt: u.signedInAt || new Date().toISOString(),
+    emailVerified: u.emailVerified,
+    hasPassword: u.hasPassword,
   };
 }
 
@@ -95,7 +103,7 @@ export async function apiRegister(email: string, password: string, username?: st
   const res = await fetch(`${API_BASE}/auth/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password, ...(username ? { username } : {}) }),
+    body: JSON.stringify({ email, password, verify: true, ...(username ? { username } : {}) }),
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json?.error?.message || "Registration failed");
@@ -108,13 +116,60 @@ export async function apiLogin(email: string, password: string): Promise<StoredS
   const res = await fetch(`${API_BASE}/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, verify: true }),
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json?.error?.message || "Login failed");
   const session = { token: json.token, user: normalizeUser(json.user), expiresAt: json.expiresAt ?? null };
   await setSession(session);
   return session;
+}
+
+async function withSession(path: string, method = "GET", body?: unknown) {
+  const token = (await getSession())?.token;
+  const res = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  return { res, json: await res.json().catch(() => ({})) as any };
+}
+
+/** The account as the server has it now. Null when this sign-in no longer works; throws when offline. */
+export async function refreshUser(): Promise<AuthUser | null> {
+  const session = await getSession();
+  if (!session) return null;
+  const { res, json } = await withSession("/auth/me");
+  if (res.status === 401) return null;
+  if (!res.ok || !json.user) throw new Error("Couldn't load your account.");
+  const user = { ...normalizeUser(json.user), signedInAt: session.user.signedInAt };
+  // Signed out or switched account meanwhile: leave that alone.
+  if ((await getSession())?.token === session.token) await setSession({ ...session, user });
+  return user;
+}
+
+export async function resendVerification(): Promise<{ ok: true; wait?: undefined } | { ok: false; message: string; wait?: number }> {
+  try {
+    const { res, json } = await withSession("/auth/verify/resend", "POST");
+    return res.ok ? { ok: true } : { ok: false, message: json?.error?.message || "The email couldn't be sent. Try again in a moment.", wait: json?.wait };
+  } catch {
+    return { ok: false, message: "Vira can't be reached. Check your connection and try again." };
+  }
+}
+
+/** Where this person reads their email, if it's somewhere we know. */
+export async function findInbox(): Promise<Inbox | null> {
+  return withSession("/auth/inbox").then(({ json }) => json?.inbox ?? null, () => null);
+}
+
+export function openInbox(inbox: Inbox): void {
+  if (isTauri()) void invokeTauri("open_inbox", { url: inbox.url }).catch(() => {});
+  else window.open(inbox.url, "_blank", "noopener");
+}
+
+export async function savePassword(password: string, current?: string): Promise<void> {
+  const { res, json } = await withSession("/me/password", "PUT", { password, ...(current ? { current } : {}) });
+  if (!res.ok) throw new Error(json?.error?.message || "Couldn't save your password. Try again.");
 }
 
 export type OAuthLink = { token: string; email: string; provider: "google" | "discord" };
@@ -141,7 +196,7 @@ export async function linkOAuth(linkToken: string, password: string): Promise<Au
 }
 
 async function oauthUrl(provider: "google" | "discord", redirect: string): Promise<string> {
-  const res = await fetch(`${API_BASE}/auth/oauth/${provider}/start?redirect=${encodeURIComponent(redirect)}`);
+  const res = await fetch(`${API_BASE}/auth/oauth/${provider}/start?verify=1&redirect=${encodeURIComponent(redirect)}`);
   const json = await res.json().catch(() => ({}));
   if (!res.ok || !json.url) throw new Error(json?.error?.message || "OAuth is not available");
   return json.url as string;

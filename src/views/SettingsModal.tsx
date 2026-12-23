@@ -3,10 +3,11 @@ import { checkForUpdates, installUpdate, useUpdates, type UpdateState } from "@/
 import { useState } from "react";
 import pkg from "../../package.json";
 import { Backdrop } from "@/components/Modal";
+import PasswordForm from "@/components/PasswordForm";
 import Toggle, { Segmented } from "@/components/Toggle";
 import { ViraMark } from "@/components/Icons";
 import type { AccentId, AppConfig } from "@/types";
-import type { AuthUser } from "@/lib/auth";
+import { refreshUser, type AuthUser } from "@/lib/auth";
 import type { Profile } from "@/lib/profile";
 import { cn, isTauri } from "@/lib/utils";
 import { comboOf, defaultShortcuts, getShortcuts, setShortcuts, SHORTCUTS, type ShortcutId } from "@/lib/shortcuts";
@@ -14,6 +15,9 @@ import { comboOf, defaultShortcuts, getShortcuts, setShortcuts, SHORTCUTS, type 
 interface Props {
   config: AppConfig;
   authUser: AuthUser | null;
+  /** The section to open first. */
+  startAt?: SectionId;
+  onUser: (user: AuthUser) => void;
   profile: Profile;
   playCount: number;
   onClearHistory: () => Promise<void>;
@@ -27,7 +31,7 @@ type SectionId = "account" | "playback" | "shortcuts" | "appearance" | "overlay"
 
 // `find` holds extra words the settings search should match.
 const GROUPS: Array<{ label: string; items: Array<{ id: SectionId; label: string; hint: string; icon: typeof User; find: string }> }> = [
-  { label: "Account", items: [{ id: "account", label: "Account", hint: "Your name and sign-in.", icon: User, find: "display name email sign out logout" }] },
+  { label: "Account", items: [{ id: "account", label: "Account", hint: "Your name and sign-in.", icon: User, find: "display name email password sign out logout" }] },
   {
     label: "Player",
     items: [
@@ -224,10 +228,12 @@ function OverlaySettings({ config, onUpdateConfig }: Pick<Props, "config" | "onU
 }
 
 export default function SettingsModal(props: Props) {
-  const { config, authUser, profile, playCount, onClearHistory, onLogout, onUpdateConfig, onNotice, onClose } = props;
-  const [section, setSection] = useState<SectionId>("appearance");
+  const { config, authUser, onUser, profile, playCount, onClearHistory, onLogout, onUpdateConfig, onNotice, onClose } = props;
+  const [section, setSection] = useState<SectionId>(props.startAt ?? "appearance");
   const [query, setQuery] = useState("");
   const [name, setName] = useState(profile.displayName);
+  const hasPassword = authUser?.hasPassword !== false;
+  const [editPassword, setEditPassword] = useState(props.startAt === "account" && !hasPassword);
   const needle = query.trim().toLowerCase();
   const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => `${i.label} ${i.find}`.toLowerCase().includes(needle)) })).filter((g) => g.items.length);
   const current = SECTIONS.find((s) => s.id === section)!;
@@ -316,6 +322,30 @@ export default function SettingsModal(props: Props) {
                   Sign out
                 </button>
               </Row>
+              {authUser && (
+                <>
+                  <Row label="Password" hint={hasPassword ? "Used to sign in with your email." : `Required. You've only signed in with ${authUser.provider === "discord" ? "Discord" : "Google"} so far.`}>
+                    {!editPassword && (
+                      <button onClick={() => setEditPassword(true)} className={cn("btn", !hasPassword && "btn-accent")}>
+                        {hasPassword ? "Change password" : "Set password"}
+                      </button>
+                    )}
+                  </Row>
+                  {editPassword && (
+                    <PasswordForm
+                      email={authUser.email}
+                      hasPassword={hasPassword}
+                      onCancel={() => setEditPassword(false)}
+                      onSaved={() => {
+                        setEditPassword(false);
+                        onNotice(hasPassword ? "Password changed" : "Password set");
+                        onUser({ ...authUser, hasPassword: true });
+                        void refreshUser().catch(() => {});
+                      }}
+                    />
+                  )}
+                </>
+              )}
             </Card>
           )}
 
