@@ -9,7 +9,7 @@ export default function UpdatePrompt() {
   const { status, update, percent, hidden } = useUpdates();
 
   useEffect(() => {
-    if ((import.meta as any).env?.DEV) return;
+    if (import.meta.env.DEV) return;
     void checkForUpdates(false);
     const id = window.setInterval(() => void checkForUpdates(false), CHECK_EVERY);
     return () => window.clearInterval(id);

@@ -2,7 +2,7 @@ import type { Track } from "@/types";
 import { apiFetch, mapSavedPlaylistToUi, mapTrack, type SavedPlaylist } from "@/lib/viraApi";
 
 /** The page that opens the app. Set VITE_VIRA_LINK_BASE to use another one. */
-const LINK_BASE = ((import.meta as any).env?.VITE_VIRA_LINK_BASE || "https://link.vira.wtf").replace(/\/+$/, "");
+const LINK_BASE = (import.meta.env.VITE_VIRA_LINK_BASE || "https://link.vira.wtf").replace(/\/+$/, "");
 
 // A track is a YouTube id, or "mc." and a Monochrome id with ":" written as ".".
 const IDS = { track: /^(?:[\w-]{11}|mc\.[\w.-]{8,80})$/, playlist: /^[a-z0-9]{20,40}$/, listen: /^[a-z0-9]{16}$/ };
