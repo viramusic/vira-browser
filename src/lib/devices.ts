@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Track } from "@/types";
-import { apiFetch } from "@/lib/viraApi";
 import { isTauri } from "@/lib/utils";
-import { liveEvents } from "@/lib/live";
+import { openPlaybackSocket, type PlaybackSocket } from "@/lib/playbackSocket";
 
 /** What another of the person's devices is playing. */
 export type RemotePlayback = { deviceName: string; track: Track; position: number; updatedAt: number };
 
 type NowPlaying = { deviceId: string; deviceName: string; track: Track; position: number; isPlaying: boolean; updatedAt: number } | null;
 
-const PLAYING_MS = 30_000;
-const IDLE_MS = 60_000;
+/** While playing, the spot is saved this often. Everything else is sent when it happens. */
+const SAVE_MS = 30_000;
+/** A jump this big, in seconds, means the person skipped within the song. */
+const SKIP = 3;
 
 const DEVICE_NAME = isTauri() ? "Desktop app" : "Web player";
 
@@ -76,26 +77,22 @@ export function useDevicePlayback({ signedIn, track, isPlaying, position, pause,
     [id],
   );
 
+  const socket = useRef<PlaybackSocket | null>(null);
+  /** The last spot sent, to notice skipping within the song. */
+  const sent = useRef({ at: 0, position: 0 });
+  /** Play was pressed while the connection was down, so say so once it's back. */
+  const startLater = useRef(false);
+
   const report = useCallback(
-    async (start: boolean) => {
+    (start: boolean) => {
       const { track: t, isPlaying: playing, position: pos } = live.current;
       if (!t || !playableElsewhere(t)) return;
-      try {
-        const res = await apiFetch<{ active: boolean; current: NowPlaying }>("/api/v1/me/now-playing", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ deviceId: id, deviceName: DEVICE_NAME, track: portable(t), position: Math.floor(pos()), isPlaying: playing, start }),
-        });
-        const other = take(res.current);
-        if (!res.active && live.current.isPlaying && other) {
-          live.current.pause();
-          live.current.notify(`Now playing on ${other.deviceName}`);
-        }
-      } catch {
-        // Offline or signed out: this device just plays on its own.
-      }
+      const position = Math.max(0, pos());
+      sent.current = { at: Date.now(), position };
+      const ok = socket.current?.send({ type: "report", deviceId: id, deviceName: DEVICE_NAME, track: portable(t), position, isPlaying: playing, start });
+      if (start || !playing) startLater.current = start && !ok;
     },
-    [id, take],
+    [id],
   );
 
   // Pressing play here while another device plays asks first. A new song while already playing doesn't.
@@ -113,82 +110,60 @@ export function useDevicePlayback({ signedIn, track, isPlaying, position, pause,
     }
     if (started || newTrack) {
       allowNext.current = false;
-      void report(true);
+      report(true);
     } else if (stopped && track) {
       // Paused here: the other devices stop showing it as playing. A song only loaded, such as
       // one picked up from last time, isn't reported, or it would save its spot as 0:00.
-      void report(false);
+      report(false);
     }
   }, [signedIn, isPlaying, track?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Check in now and then: report while playing, otherwise look at the other devices. Changes come in live
-  // below, so this only keeps the spot saved and notices a device that vanished.
+  // One live connection: this device says what it plays, and hears at once when another one starts, stops or skips.
   useEffect(() => {
     if (!signedIn) return setRemote(null);
-    let last = 0;
-    const tick = () => {
-      last = Date.now();
-      if (document.hidden && !live.current.isPlaying) return;
-      if (live.current.isPlaying) void report(false);
-      else
-        apiFetch<{ nowPlaying: NowPlaying }>("/api/v1/me/now-playing")
-          .then((r) => take(r.nowPlaying))
-          .catch(() => {});
-    };
-    tick();
-    const timer = window.setInterval(() => {
-      // A little early, so a timer that's a moment off doesn't skip a turn.
-      if (Date.now() - last > (live.current.isPlaying ? PLAYING_MS : IDLE_MS) - 1000) tick();
-    }, 10_000);
-    const onFocus = () => {
-      if (Date.now() - last > 5_000) tick();
-    };
-    window.addEventListener("focus", onFocus);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", onFocus);
-    };
-  }, [signedIn, report, take]);
-
-  // Listen live: when another device starts playing, pause here at once instead of at the next check-in.
-  useEffect(() => {
-    if (!signedIn) return;
-    const onEvent = (np: NowPlaying) => {
+    const heard = (np: NowPlaying) => {
       const other = take(np);
       if (other && live.current.isPlaying) {
         live.current.pause();
         live.current.notify(`Now playing on ${other.deviceName}`);
       }
     };
-    return liveEvents<{ nowPlaying: NowPlaying }>("/api/v1/me/now-playing/stream", { onData: (d) => onEvent(d.nowPlaying) });
-  }, [signedIn, take]);
-
-  // On opening Vira, pick up the song the person was in the middle of, on whichever device.
-  useEffect(() => {
-    if (!signedIn || resumed.current) return;
-    resumed.current = true;
-    apiFetch<{ nowPlaying: NowPlaying; last: { track: Track; position: number } | null }>("/api/v1/me/now-playing")
-      .then((r) => {
-        take(r.nowPlaying);
-        if (r.last?.track?.id && !live.current.track) live.current.resume(r.last.track, r.last.position);
-      })
-      .catch(() => {});
-  }, [signedIn, take]);
-
-  // Save the spot when the app or tab closes, so it can be picked up next time.
-  useEffect(() => {
-    const save = () => {
-      const t = live.current.track;
-      if (!signedIn || !t || !playableElsewhere(t) || !live.current.isPlaying) return;
-      void report(false);
-    };
-    window.addEventListener("pagehide", save);
-    window.addEventListener("beforeunload", save);
+    const connection = (socket.current = openPlaybackSocket({
+      onReady: (m: { nowPlaying: NowPlaying; last: { track: Track; position: number } | null }) => {
+        const start = startLater.current;
+        // Play was pressed here while offline, so this device goes first.
+        if (start) take(null);
+        else heard(m.nowPlaying);
+        if (live.current.isPlaying) report(start);
+        startLater.current = false;
+        // On opening Vira, pick up the song the person was in the middle of, on whichever device.
+        if (resumed.current) return;
+        resumed.current = true;
+        if (m.last?.track?.id && !live.current.track) live.current.resume(m.last.track, m.last.position);
+      },
+      onMessage: (m) => {
+        if (m.type === "now") heard(m.nowPlaying);
+        else if (m.type === "reported") m.active ? take(m.current) : heard(m.current);
+      },
+    }));
     return () => {
-      window.removeEventListener("pagehide", save);
-      window.removeEventListener("beforeunload", save);
+      connection.close();
+      socket.current = null;
     };
-  }, [signedIn, report]);
+  }, [signedIn, report, take]);
+
+  // While playing, watch for skips within the song and save the spot now and then.
+  useEffect(() => {
+    if (!signedIn || !isPlaying) return;
+    const timer = window.setInterval(() => {
+      const { at, position: from } = sent.current;
+      const now = live.current.position();
+      const passed = (Date.now() - at) / 1000;
+      // Behind is often just a song still loading, so that waits for the next save unless it went back past the last spot.
+      if (passed * 1000 >= SAVE_MS || now > from + passed + SKIP || now < from - 1) report(false);
+    }, 1_000);
+    return () => window.clearInterval(timer);
+  }, [signedIn, isPlaying, report]);
 
   /** Play here anyway: the next press of play isn't asked about. */
   const allowPlayHere = useCallback(() => {
