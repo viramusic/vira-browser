@@ -11,7 +11,7 @@ export const PROFILE_MODULES = [
 ] as const;
 export type ProfileModule = (typeof PROFILE_MODULES)[number];
 
-type StoredProfile = { displayName?: string; shown?: ProfileModule[] };
+type StoredProfile = { displayName?: string; shown?: ProfileModule[]; avatar?: string | null };
 
 const keyFor = (email?: string | null) =>
     `vira.profile.v1.${(email || "guest").toLowerCase()}`;
@@ -60,10 +60,18 @@ export function useProfile(user: AuthUser | null) {
         [user?.email],
     );
     // The picture is saved on the account, so it follows the person to other PCs.
-    const [avatar, setAvatar] = useState<string | null>(null);
+    // This device keeps its address, so it shows right away and while the server can't be reached.
+    const [avatar, showAvatar] = useState<string | null>(() => load(user?.email).avatar ?? null);
+    const setAvatar = useCallback(
+        (url: string | null) => {
+            saveProfile(user?.email, { avatar: url });
+            showAvatar(url);
+        },
+        [user?.email],
+    );
     const [accountName, setAccountName] = useState<string | null>(null);
     useEffect(() => {
-        setAvatar(null);
+        showAvatar(load(user?.email).avatar ?? null);
         setAccountName(null);
         if (!user?.email) return;
         let live = true;
@@ -79,7 +87,7 @@ export function useProfile(user: AuthUser | null) {
         return () => {
             live = false;
         };
-    }, [user?.email]);
+    }, [user?.email, setAvatar]);
     const setPicture = useCallback(async (file: File | null) => {
         if (!file) {
             await apiFetch("/api/v1/me/avatar", { method: "DELETE" });
@@ -94,7 +102,7 @@ export function useProfile(user: AuthUser | null) {
             },
         );
         setAvatar(res.profileImage);
-    }, []);
+    }, [setAvatar]);
     const handle = user?.name || "listener";
     const displayName = accountName || stored.displayName?.trim() || handle;
     return {
