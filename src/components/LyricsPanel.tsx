@@ -8,6 +8,13 @@ import TrackArt from "@/components/TrackArt";
 import { clamp, cn, formatTime, smallCover } from "@/lib/utils";
 import { useTime } from "@/lib/clock";
 import { useLayout } from "@/lib/layout";
+import { openLink } from "@/lib/openLink";
+
+const SOURCE_INFO: Record<LyricsResult["source"], { label: string; url: string }> = {
+  "lrc.red": { label: "lrc.red", url: "https://lrc.red" },
+  lrclib: { label: "LRCLIB", url: "https://lrclib.net" },
+  "lyrics.ovh": { label: "lyrics.ovh", url: "https://lyrics.ovh" },
+};
 
 interface Props {
   track: Track | null;
@@ -61,6 +68,7 @@ export default function LyricsPanel({ track, isPlaying, started = true, onSeek, 
   const synced = state.status === "ready" ? state.data?.syncedLyrics ?? null : null;
   const plain = state.status === "ready" ? state.data?.plainLyrics ?? null : null;
   const instrumental = state.status === "ready" ? state.data?.instrumental ?? false : false;
+  const source = state.status === "ready" && state.data ? SOURCE_INFO[state.data.source] : null;
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
@@ -212,6 +220,21 @@ export default function LyricsPanel({ track, isPlaying, started = true, onSeek, 
 
             {track && state.status === "ready" && !instrumental && (!synced || synced.length === 0) && !plain && (
               <EmptyLyrics message="Couldn't find lyrics" sub="Try a different song." big={big} />
+            )}
+
+            {source && (
+              <p className={cn("mt-10 pb-4 text-center text-[11px]", soft)}>
+                Provided by{" "}
+                <a
+                  href={source.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={openLink}
+                  className="underline underline-offset-2 hover:text-primary"
+                >
+                  {source.label}
+                </a>
+              </p>
             )}
           </div>
         </div>

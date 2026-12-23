@@ -11,7 +11,6 @@ import { refreshUser, type AuthUser } from "@/lib/auth";
 import type { Profile } from "@/lib/profile";
 import { cn, isTauri } from "@/lib/utils";
 import { setCustomLayout, TEMPLATES, useCustomLayout } from "@/lib/customLayout";
-import { openLink } from "@/lib/openLink";
 import { useIsPhone } from "@/components/MobileShell";
 import { comboOf, defaultShortcuts, getShortcuts, setShortcuts, SHORTCUTS, type ShortcutId } from "@/lib/shortcuts";
 
@@ -516,12 +515,6 @@ export default function SettingsModal(props: Props) {
               <ViraMark size={46} />
               <div className="wide mt-3 text-[22px] font-bold tracking-[-0.03em]">Vira</div>
               <UpdateCheck />
-              <div className="mt-auto text-[12px] text-muted">
-                Lyrics by{" "}
-                <a href="https://lrc.red" target="_blank" rel="noreferrer" onClick={openLink} className="underline underline-offset-2 hover:text-primary">lrc.red</a>
-                {" "}and{" "}
-                <a href="https://lrclib.net" target="_blank" rel="noreferrer" onClick={openLink} className="underline underline-offset-2 hover:text-primary">LRCLIB</a>
-              </div>
             </div>
           )}
         </div>
