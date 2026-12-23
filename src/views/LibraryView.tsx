@@ -290,8 +290,8 @@ export default function LibraryView({ playlistsApi, tracks, onPickFiles }: Props
       ) : layout === "grid" ? (
         <div className="mt-6 grid gap-6 grid-cols-[repeat(auto-fill,minmax(176px,1fr))] max-md:grid-cols-2 max-md:gap-4">
           {entries.map((e) => (
-            <button key={e.key} onClick={e.open} className="group text-left min-w-0 rounded-lg">
-              <span className={cn("block overflow-hidden transition-[filter] group-hover:brightness-95", e.round ? "rounded-full" : "rounded-lg")}>{e.art}</span>
+            <button key={e.key} onClick={e.open} className="vira-card group text-left min-w-0 rounded-lg">
+              <span className={cn("vira-card-cover block overflow-hidden transition-[filter] group-hover:brightness-95", e.round ? "rounded-full" : "rounded-lg")}>{e.art}</span>
               <span className="block mt-2.5 text-[14px] font-medium text-primary truncate">{e.name}</span>
               <span className="block mt-1 text-[13px] text-muted truncate">{e.sub}</span>
             </button>

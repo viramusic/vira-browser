@@ -88,7 +88,7 @@ function Progress({ duration, onSeek }: { duration: number; onSeek: (time: numbe
   const time = useTime();
   const pct = duration > 0 ? clamp((time / duration) * 100, 0, 100) : 0;
   return (
-    <div className="w-full flex items-center gap-3 group">
+    <div className="vira-progress w-full flex items-center gap-3 group">
       <span className="text-[11px] tabular-nums text-muted w-9 text-right">{formatTime(time)}</span>
       <input
         type="range"
@@ -252,7 +252,7 @@ export default function PlayerBar({
 
   const queuePanel = (pos: string) =>
     showQueue && (
-<div className={cn("pop absolute right-0 w-[400px]  max-h-[520px] overflow-hidden animate-scale-in z-30", pos)}>
+<div className={cn("vira-queue pop absolute right-0 w-[400px] max-h-[520px] overflow-hidden animate-scale-in z-30", pos)}>
           <div className="px-4 py-3 border-b border-subtle flex items-center justify-between gap-3">
             <div>
               <div className="text-sm font-semibold text-primary">Queue</div>
@@ -371,7 +371,7 @@ export default function PlayerBar({
       </button>
     );
     return (
-      <header data-tauri-drag-region className="shrink-0 h-[62px] flex items-center gap-4 px-4 border-b border-subtle relative z-20">
+      <header data-tauri-drag-region className="vira-player shrink-0 h-[62px] flex items-center gap-4 px-4 border-b border-subtle relative z-20">
         {/* A soft glow from the current cover, so the bar takes on the song's colours. */}
         {track && (
           <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none">
@@ -379,12 +379,12 @@ export default function PlayerBar({
           </div>
         )}
         {/* Left: transport */}
-        <div className="relative flex items-center gap-1 w-[220px] shrink-0">
+        <div className="vira-controls relative flex items-center gap-1 w-[220px] shrink-0">
           {iconBtn("Shuffle", shuffle, onToggleShuffle, <Shuffle size={15} />)}
           <button aria-label="Previous" onClick={onPrev} className="p-1.5 text-primary/80 hover:text-primary">
             <SkipBack size={20} fill="currentColor" />
           </button>
-          <button aria-label={isPlaying ? "Pause" : "Play"} onClick={onTogglePlay} className="p-1.5 text-primary hover:scale-105 transition-transform">
+          <button aria-label={isPlaying ? "Pause" : "Play"} onClick={onTogglePlay} className="vira-play p-1.5 text-primary hover:scale-105 transition-transform">
             {isPlaying ? <Pause size={26} fill="currentColor" strokeWidth={0} /> : <Play size={26} fill="currentColor" strokeWidth={0} />}
           </button>
           <button aria-label="Next" onClick={onNext} className="p-1.5 text-primary/80 hover:text-primary">
@@ -397,10 +397,9 @@ export default function PlayerBar({
         <div className="relative flex-1 min-w-0 flex justify-center">
           <div
             onContextMenu={track ? (e) => openTrackMenu(e, track) : undefined}
-            className="relative w-full max-w-[560px] h-[46px] rounded-xl backdrop-blur-xl border border-subtle shadow-[0_4px_16px_rgba(0,0,0,0.08)] flex items-stretch overflow-hidden"
-            style={{ background: "color-mix(in srgb, var(--bg-surface) 80%, transparent)" }}
+            className="vira-now-playing relative w-full max-w-[560px] h-[46px] rounded-xl backdrop-blur-xl border border-subtle shadow-[0_4px_16px_rgba(0,0,0,0.08)] flex items-stretch overflow-hidden bg-[color-mix(in_srgb,var(--bg-surface)_80%,transparent)]"
           >
-            <button aria-label="Open lyrics and song info" onClick={onToggleLyrics} className="w-[46px] h-[46px] shrink-0 bg-elevated rounded-l-xl overflow-hidden">
+            <button aria-label="Open lyrics and song info" onClick={onToggleLyrics} className="vira-cover w-[46px] h-[46px] shrink-0 bg-elevated rounded-l-xl overflow-hidden">
               {track ? (
                 <TrackArt cover={track.cover} className="w-full h-full" />
               ) : (
@@ -427,7 +426,7 @@ export default function PlayerBar({
         </div>
 
         {/* Right: extras + volume */}
-        <div className="relative flex items-center justify-end gap-1 w-[280px] shrink-0">
+        <div className="vira-tools relative flex items-center justify-end gap-1 w-[280px] shrink-0">
           <VideoButton
             state={video}
             onToggle={onToggleVideo}
@@ -441,7 +440,7 @@ export default function PlayerBar({
           {iconBtn("Mini player", miniPlayer, onToggleMiniPlayer, <PictureInPicture2 size={16} />)}
           {iconBtn("Lyrics", showLyrics, onToggleLyrics, <Mic2 size={16} />)}
           {iconBtn("Queue", showQueue, onToggleQueue, <ListMusic size={16} />)}
-          <div className="flex items-center gap-2 w-28 ml-1">
+          <div className="vira-volume flex items-center gap-2 w-28 ml-1">
             <VolumeIcon size={15} className="text-muted flex-shrink-0" />
             <input
               type="range"
@@ -465,19 +464,19 @@ export default function PlayerBar({
   return (
     <footer
       className={cn(
+        "vira-player",
         float ? "absolute z-30 bottom-4 left-1/2 -translate-x-1/2 w-[min(1040px,calc(100%-32px))]" : "shrink-0 pr-2 relative",
       )}
     >
       <div
         className={cn(
-          "flex items-center gap-4 relative",
-          float ? "h-[68px] px-3 rounded-2xl border border-subtle shadow-dialog backdrop-blur-xl" : "h-[76px] px-2",
+          "vira-player-box flex items-center gap-4 relative",
+          float ? "h-[68px] px-3 rounded-2xl border border-subtle shadow-dialog backdrop-blur-xl bg-[color-mix(in_srgb,var(--bg-modal)_88%,transparent)]" : "h-[76px] px-2",
         )}
-        style={float ? { background: "color-mix(in srgb, var(--bg-modal) 88%, transparent)" } : undefined}
       >
       {/* Left: track info */}
-      <div onContextMenu={track ? (e) => openTrackMenu(e, track) : undefined} className="w-[30%] min-w-0 flex items-center gap-3">
-        <div className={cn("bg-elevated overflow-hidden flex-shrink-0", float ? "w-11 h-11 rounded-xl" : "w-12 h-12 rounded-lg")}>
+      <div onContextMenu={track ? (e) => openTrackMenu(e, track) : undefined} className="vira-now-playing w-[30%] min-w-0 flex items-center gap-3">
+        <div className={cn("vira-cover bg-elevated overflow-hidden flex-shrink-0", float ? "w-11 h-11 rounded-xl" : "w-12 h-12 rounded-lg")}>
           {track ? (
             <TrackArt cover={track.cover} className="w-full h-full" />
           ) : (
@@ -509,7 +508,7 @@ export default function PlayerBar({
       </div>
 
       {/* Center: controls + progress */}
-      <div className={cn("flex-1 min-w-0 flex flex-col items-center justify-center max-w-[640px]", float ? "gap-1" : "gap-2")}>
+      <div className={cn("vira-controls flex-1 min-w-0 flex flex-col items-center justify-center max-w-[640px]", float ? "gap-1" : "gap-2")}>
         <div className="flex items-center gap-3">
           <button
             aria-label="Shuffle"
@@ -531,7 +530,7 @@ export default function PlayerBar({
           <button
             aria-label={isPlaying ? "Pause" : "Play"}
             onClick={onTogglePlay}
-            className="btn-accent w-9 h-9 rounded-full flex items-center justify-center hover:scale-[1.04] active:scale-[0.98] transition-transform"
+            className="vira-play btn-accent w-9 h-9 rounded-full flex items-center justify-center hover:scale-[1.04] active:scale-[0.98] transition-transform"
           >
             {isPlaying ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" className="ml-0.5" />}
           </button>
@@ -559,7 +558,7 @@ export default function PlayerBar({
       </div>
 
       {/* Right: volume + queue */}
-      <div className="w-[30%] min-w-0 flex items-center justify-end gap-2">
+      <div className="vira-tools w-[30%] min-w-0 flex items-center justify-end gap-2">
         <VideoButton
           state={video}
           onToggle={onToggleVideo}
@@ -612,7 +611,7 @@ export default function PlayerBar({
         >
           <ListMusic size={18} />
         </button>
-        <div className="flex items-center gap-2 w-36 group">
+        <div className="vira-volume flex items-center gap-2 w-36 group">
           <VolumeIcon size={16} className="text-muted flex-shrink-0" />
           <input
             type="range"

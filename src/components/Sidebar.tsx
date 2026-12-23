@@ -51,7 +51,7 @@ export default function Sidebar({ route, overlay, config, playlists, initial, av
     );
 
   return (
-    <aside className="w-16 shrink-0 flex flex-col items-center pt-2 pb-3">
+    <aside className="vira-sidebar w-16 shrink-0 flex flex-col items-center pt-2 pb-3">
       <button aria-label="Vira home" onClick={() => onNavigate({ view: "home" })} className="text-accent mb-3 rounded-lg">
         <ViraMark size={32} />
       </button>

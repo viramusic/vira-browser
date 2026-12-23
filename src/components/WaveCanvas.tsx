@@ -97,7 +97,7 @@ export default function WaveCanvas({ className, playing = false }: { className?:
     });
     resize.observe(canvas);
     const theme = new MutationObserver(start);
-    theme.observe(root, { attributes: true, attributeFilter: ["data-theme", "data-accent", "data-reduced-motion"] });
+    theme.observe(root, { attributes: true, attributeFilter: ["data-theme", "data-accent", "data-reduced-motion", "data-custom"] });
     document.addEventListener("visibilitychange", start);
     window.addEventListener("focus", start);
     startRef.current = start;

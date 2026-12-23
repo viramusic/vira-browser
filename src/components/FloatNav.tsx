@@ -65,7 +65,7 @@ export default function FloatNav({ route, overlay, config, playlists, initial, a
   };
 
   return (
-    <header className="relative z-40 h-14 shrink-0 flex items-center pl-5 pr-1">
+    <header className="vira-topbar relative z-40 h-14 shrink-0 flex items-center pl-5 pr-1">
       <div data-tauri-drag-region className="drag-region absolute inset-0" />
       <button aria-label="Vira home" onClick={() => onNavigate({ view: "home" })} className="no-drag relative wide font-bold text-[19px] tracking-[-0.04em] text-accent">
         vira
@@ -81,8 +81,7 @@ export default function FloatNav({ route, overlay, config, playlists, initial, a
 
       <nav
         aria-label="Main"
-        className="no-drag absolute left-1/2 -translate-x-1/2 flex items-center gap-0.5 p-1 rounded-full border border-subtle"
-        style={{ background: "color-mix(in srgb, var(--bg-elevated) 70%, transparent)" }}
+        className="vira-tabs no-drag absolute left-1/2 -translate-x-1/2 flex items-center gap-0.5 p-1 rounded-full border border-subtle bg-[color-mix(in_srgb,var(--bg-elevated)_70%,transparent)]"
       >
         {tabs.map((t) => (
           <button key={t.label} onClick={t.go} aria-current={t.active ? "page" : undefined} className={pill(t.active)}>

@@ -117,8 +117,8 @@ function CoverRow({ title, tracks }: { title: Title; tracks: Track[] }) {
         style={{ maskImage: "linear-gradient(90deg, #000 calc(100% - 48px), transparent)" }}
       >
         {tracks.map((t, i) => (
-          <button key={`${t.id}-${i}`} onClick={() => play(t, "play")} onContextMenu={(e) => openTrackMenu(e, t)} className="group w-[176px] shrink-0 text-left rounded-lg">
-            <span className={cn("relative block aspect-square overflow-hidden bg-elevated", studio ? "rounded-[8px] shadow-[0_2px_10px_rgba(0,0,0,0.12)]" : "rounded-lg")}>
+          <button key={`${t.id}-${i}`} onClick={() => play(t, "play")} onContextMenu={(e) => openTrackMenu(e, t)} className="vira-card group w-[176px] shrink-0 text-left rounded-lg">
+            <span className={cn("vira-card-cover relative block aspect-square overflow-hidden bg-elevated", studio ? "rounded-[8px] shadow-[0_2px_10px_rgba(0,0,0,0.12)]" : "rounded-lg")}>
               <TrackArt cover={t.cover} className="w-full h-full" />
               <span className="btn-accent absolute bottom-2 right-2 w-10 h-10 rounded-full flex items-center justify-center shadow-lg opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all">
                 <Play size={16} fill="currentColor" className="ml-0.5" />
@@ -173,9 +173,9 @@ function MixesRow({ userId, seeds, onSave }: { userId: string | null; seeds: Mix
         {mixes.map((m) => {
           const others = [...new Set(m.tracks.map((t) => t.artist).filter((a) => a !== m.artist))].slice(0, 3);
           return (
-            <div key={m.id} className="group w-[176px] shrink-0">
+            <div key={m.id} className="vira-card group w-[176px] shrink-0">
               <div role="link" tabIndex={0} onClick={() => navigate({ view: "collection", id: m.id })} onKeyDown={(e) => e.key === "Enter" && navigate({ view: "collection", id: m.id })} aria-label={`Open ${m.name}`} className="block w-full text-left cursor-pointer">
-                <span className={cn("relative block aspect-square overflow-hidden bg-elevated", studio ? "rounded-[8px] shadow-[0_2px_10px_rgba(0,0,0,0.12)]" : "rounded-lg")}>
+                <span className={cn("vira-mix-cover relative block aspect-square overflow-hidden bg-elevated", studio ? "rounded-[8px] shadow-[0_2px_10px_rgba(0,0,0,0.12)]" : "rounded-lg")}>
                   <TrackArt cover={m.cover} className="w-full h-full" />
                   <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
                   <span className="absolute left-3 right-3 bottom-3 text-white">
@@ -288,7 +288,7 @@ export default function HomeView({ config, isPlaying, localTracks, recentTracks,
           />
         )}
 
-        <section className="relative pt-7 min-h-[212px] max-md:pt-5 max-md:min-h-0">
+        <section className="vira-wave relative pt-7 min-h-[212px] max-md:pt-5 max-md:min-h-0">
           <WaveCanvas playing={isPlaying} className="absolute right-6 top-3 w-[38%] max-w-[420px] h-[190px] text-accent" />
           {layout === "studio" ? (
             <>

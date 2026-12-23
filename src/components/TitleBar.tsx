@@ -14,7 +14,7 @@ export default function TitleBar({
 }) {
   const nav = "w-8 h-7 inline-flex items-center justify-center rounded-lg hover:bg-hover disabled:opacity-30 disabled:hover:bg-transparent transition-colors";
   return (
-    <header className="h-9 flex items-center shrink-0 pr-1 pl-1">
+    <header className="vira-topbar h-9 flex items-center shrink-0 pr-1 pl-1">
       <button aria-label="Back" disabled={!canBack} onClick={onBack} className={nav}>
         <ChevronLeft size={17} />
       </button>

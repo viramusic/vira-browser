@@ -11,9 +11,9 @@ export default function TrackRow({ track, onPlay }: { track: Track; onPlay?: () 
   const { play, currentTrackId } = useActions();
   const active = currentTrackId === track.id;
   return (
-    <div onContextMenu={(e) => openTrackMenu(e, track)} className="group flex items-center gap-1 rounded-xl p-2 hover:bg-hover transition-colors">
+    <div onContextMenu={(e) => openTrackMenu(e, track)} className="vira-song group flex items-center gap-1 rounded-xl p-2 hover:bg-hover transition-colors">
       <button type="button" onClick={onPlay ?? (() => play(track, "play"))} className="flex items-center gap-4 min-w-0 flex-1 text-left rounded-lg">
-        <span className="relative w-12 h-12 shrink-0 rounded-lg overflow-hidden bg-elevated">
+        <span className="vira-song-cover relative w-12 h-12 shrink-0 rounded-lg overflow-hidden bg-elevated">
           <TrackArt cover={track.cover} className="w-full h-full" />
           <span className="absolute inset-0 bg-black/40 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
             <Play size={16} fill="currentColor" />

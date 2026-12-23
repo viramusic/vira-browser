@@ -10,6 +10,9 @@ import type { AccentId, AppConfig } from "@/types";
 import { refreshUser, type AuthUser } from "@/lib/auth";
 import type { Profile } from "@/lib/profile";
 import { cn, isTauri } from "@/lib/utils";
+import { setCustomLayout, TEMPLATES, useCustomLayout } from "@/lib/customLayout";
+import { openLink } from "@/lib/openLink";
+import { useIsPhone } from "@/components/MobileShell";
 import { comboOf, defaultShortcuts, getShortcuts, setShortcuts, SHORTCUTS, type ShortcutId } from "@/lib/shortcuts";
 
 interface Props {
@@ -24,6 +27,8 @@ interface Props {
   onLogout: () => Promise<void>;
   onUpdateConfig: (patch: Partial<AppConfig>, origin?: { x: number; y: number } | null) => void;
   onNotice: (message: string) => void;
+  /** Close settings and open the custom layout editor. */
+  onEditLayout: () => void;
   onClose: () => void;
 }
 
@@ -42,7 +47,7 @@ const GROUPS: Array<{ label: string; items: Array<{ id: SectionId; label: string
   {
     label: "Interface",
     items: [
-      { id: "appearance", label: "Appearance", hint: "Choose how the app looks.", icon: SwatchBook, find: "layout classic float studio theme dark light system accent color motion sidebar pinned playlists christmas holiday snow" },
+      { id: "appearance", label: "Appearance", hint: "Choose how the app looks.", icon: SwatchBook, find: "layout classic float studio custom css theme dark light system accent color motion sidebar pinned playlists christmas holiday snow" },
       { id: "overlay", label: "Overlay", hint: "A small player that floats above your other apps.", icon: LayoutGrid, find: "mini player always on top opacity" },
     ],
   },
@@ -238,6 +243,8 @@ export default function SettingsModal(props: Props) {
   const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => `${i.label} ${i.find}`.toLowerCase().includes(needle)) })).filter((g) => g.items.length);
   const current = SECTIONS.find((s) => s.id === section)!;
   const { sidebar, wave } = config;
+  const custom = useCustomLayout();
+  const isPhone = useIsPhone();
 
   const clearHistory = async () => {
     try {
@@ -406,19 +413,30 @@ export default function SettingsModal(props: Props) {
                 <Row label="Layout" hint="How the app is arranged. Classic is the original.">
                   <Segmented
                     label="Layout"
-                    value={config.layout}
+                    value={custom.on && !isPhone ? "custom" : config.layout}
                     options={[
                       { id: "classic", label: "Classic" },
                       { id: "float", label: "Float" },
                       { id: "studio", label: "Studio" },
+                      ...(isPhone ? [] : [{ id: "custom" as const, label: "Custom" }]),
                     ]}
                     onChange={(layout, e) => {
+                      if (layout === "custom") {
+                        setCustomLayout({ on: true, ...(custom.css.trim() ? {} : { css: TEMPLATES[0].css }) });
+                        return;
+                      }
+                      setCustomLayout({ on: false });
                       // Studio is made for red; the others keep what you picked.
                       const accent = layout === "studio" ? "red" : config.accent === "red" && config.layout === "studio" ? "ice" : config.accent;
                       onUpdateConfig({ layout, accent }, centerOf(e));
                     }}
                   />
                 </Row>
+                {custom.on && !isPhone && (
+                  <Row label="Your layout" hint="Move, resize and recolor the app with CSS.">
+                    <button onClick={props.onEditLayout} className="btn">Edit layout</button>
+                  </Row>
+                )}
                 <Row label="Christmas theme" hint="Snow and fairy lights over any theme, until January 6.">
                   <Toggle checked={config.holiday ?? true} onChange={(holiday) => onUpdateConfig({ holiday })} label="Christmas theme" />
                 </Row>
@@ -500,9 +518,9 @@ export default function SettingsModal(props: Props) {
               <UpdateCheck />
               <div className="mt-auto text-[12px] text-muted">
                 Lyrics by{" "}
-                <a href="https://lrc.red" target="_blank" rel="noreferrer" onClick={openCredit} className="underline underline-offset-2 hover:text-primary">lrc.red</a>
+                <a href="https://lrc.red" target="_blank" rel="noreferrer" onClick={openLink} className="underline underline-offset-2 hover:text-primary">lrc.red</a>
                 {" "}and{" "}
-                <a href="https://lrclib.net" target="_blank" rel="noreferrer" onClick={openCredit} className="underline underline-offset-2 hover:text-primary">LRCLIB</a>
+                <a href="https://lrclib.net" target="_blank" rel="noreferrer" onClick={openLink} className="underline underline-offset-2 hover:text-primary">LRCLIB</a>
               </div>
             </div>
           )}
@@ -510,11 +528,4 @@ export default function SettingsModal(props: Props) {
       </div>
     </Backdrop>
   );
-}
-
-/** In the desktop app a link has to be handed to the browser; on the web it just opens. */
-function openCredit(e: React.MouseEvent<HTMLAnchorElement>) {
-  if (!isTauri()) return;
-  e.preventDefault();
-  void import("@tauri-apps/api/core").then(({ invoke }) => invoke("open_credit_link", { url: e.currentTarget.getAttribute("href") }));
 }

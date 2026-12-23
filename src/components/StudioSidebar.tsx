@@ -44,7 +44,7 @@ export default function StudioSidebar(p: Props) {
   const heading = "px-2 pt-4 pb-1 text-[11px] font-semibold text-muted";
 
   return (
-    <aside className="studio-sidebar w-[232px] shrink-0 flex flex-col border-r border-subtle">
+    <aside className="vira-sidebar studio-sidebar w-[232px] shrink-0 flex flex-col border-r border-subtle">
       <div data-tauri-drag-region className="h-[62px] shrink-0 flex items-center gap-1 px-3">
         <button aria-label="Vira home" onClick={() => onNavigate({ view: "home" })} className="text-accent mr-auto ml-1">
           <ViraMark size={26} />

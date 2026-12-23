@@ -66,7 +66,7 @@ export default function LyricsPanel({ track, isPlaying, started = true, onSeek, 
   const big = layout === "studio" ? "display text-[34px] md:text-[44px]" : "text-[26px] md:text-[34px] font-semibold tracking-[-0.02em]";
 
   return (
-    <div className="absolute inset-0 z-20 overflow-hidden animate-fade-in">
+    <div className="vira-lyrics absolute inset-0 z-20 overflow-hidden animate-fade-in">
       {/* Background */}
       {layout === "classic" && (
         <div className="absolute inset-0 bg-[#0a0a0c]">
