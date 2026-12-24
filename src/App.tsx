@@ -59,6 +59,7 @@ import {
     setMiniPlayer,
 } from "@/lib/tauri";
 import Holiday, { isHolidaySeason } from "@/components/Holiday";
+import { equalize } from "@/lib/equalizer";
 import type { Mix } from "@/lib/mixes";
 import {
     DEFAULT_CONFIG,
@@ -858,9 +859,11 @@ function MainApp({
 
     // Audio element management
     useEffect(() => {
+        const releases: (() => void)[] = [];
         const make = () => {
             const el = new Audio();
             el.preload = "metadata";
+            releases.push(equalize(el));
             return el;
         };
         const elements = [make(), make()];
@@ -932,6 +935,7 @@ function MainApp({
             if (fadeRef.current) window.clearInterval(fadeRef.current.timer);
             fadeRef.current = null;
             detach.forEach((off) => off());
+            releases.forEach((off) => off());
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);

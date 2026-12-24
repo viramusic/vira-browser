@@ -1,8 +1,9 @@
-import { Database, Info, Keyboard, LayoutGrid, LogOut, MessageCircle, Play, RotateCcw, Search, SwatchBook, User, X, RefreshCw } from "lucide-react";
+import { Database, Info, Keyboard, LayoutGrid, LogOut, MessageCircle, Play, RotateCcw, Search, SlidersVertical, SwatchBook, User, X, RefreshCw } from "lucide-react";
 import { checkForUpdates, installUpdate, useUpdates, type UpdateState } from "@/lib/updates";
 import { useState } from "react";
 import pkg from "../../package.json";
 import { Backdrop } from "@/components/Modal";
+import EqualizerSettings from "@/components/EqualizerSettings";
 import PasswordForm from "@/components/PasswordForm";
 import Toggle, { Segmented } from "@/components/Toggle";
 import { ViraMark } from "@/components/Icons";
@@ -31,7 +32,7 @@ interface Props {
   onClose: () => void;
 }
 
-type SectionId = "account" | "playback" | "shortcuts" | "appearance" | "overlay" | "discord" | "storage" | "about";
+type SectionId = "account" | "playback" | "equalizer" | "shortcuts" | "appearance" | "overlay" | "discord" | "storage" | "about";
 
 // `find` holds extra words the settings search should match.
 const GROUPS: Array<{ label: string; items: Array<{ id: SectionId; label: string; hint: string; icon: typeof User; find: string }> }> = [
@@ -40,6 +41,7 @@ const GROUPS: Array<{ label: string; items: Array<{ id: SectionId; label: string
     label: "Player",
     items: [
       { id: "playback", label: "Playback", hint: "How songs play and what comes next.", icon: Play, find: "autoplay similar smart queue double click crossfade fade" },
+      { id: "equalizer", label: "Equalizer", hint: "Turn bass, vocals and treble up or down.", icon: SlidersVertical, find: "eq bass boost treble vocals sound presets" },
       { id: "shortcuts", label: "Shortcuts", hint: "Click a shortcut, then press the new keys.", icon: Keyboard, find: "keyboard keys hotkeys volume step held" },
     ],
   },
@@ -403,6 +405,8 @@ export default function SettingsModal(props: Props) {
               </Row>
             </Card>
           )}
+
+          {section === "equalizer" && <EqualizerSettings />}
 
           {section === "shortcuts" && <Shortcuts config={config} onUpdateConfig={onUpdateConfig} />}
 
