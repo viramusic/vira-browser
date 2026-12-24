@@ -483,11 +483,15 @@ function MainApp({
         async (track: Track): Promise<string | undefined> => {
             if (track.source) return track.source;
             try {
-                // Resolve every song by artist and title; the API races its sources and whichever works first plays.
+                // The exact recording when we know it, so another version with the same name never plays. Otherwise artist and title.
                 const q = encodeURIComponent(
                     `${track.artist} ${track.title}`.trim(),
                 );
                 const params = new URLSearchParams();
+                if (track.provider === "monochrome") {
+                    params.set("provider", "monochrome");
+                    params.set("trackId", track.id);
+                }
                 if (resolveRetryRef.current[track.id]) params.set("fresh", "1"); // the last link didn't play
                 const quality = configRef.current?.audioQuality || "auto";
                 if (quality !== "auto") params.set("quality", quality);
