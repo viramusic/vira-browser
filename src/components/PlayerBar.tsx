@@ -118,7 +118,7 @@ function Progress({ duration, onSeek }: { duration: number; onSeek: (time: numbe
 }
 
 /** The song's slider with the times under it, in Classic's deck. */
-function DeckProgress({ duration, onSeek }: { duration: number; onSeek: (time: number) => void }) {
+export function DeckProgress({ duration, onSeek }: { duration: number; onSeek: (time: number) => void }) {
   const time = useTime();
   const pct = duration > 0 ? clamp((time / duration) * 100, 0, 100) : 0;
   return (

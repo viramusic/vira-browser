@@ -1,6 +1,6 @@
 import ArtistLink from "@/components/ArtistLink";
 import { useSyncExternalStore } from "react";
-import { Pause, Play, SkipForward } from "lucide-react";
+import { ListMusic, Pause, Play, SkipForward } from "lucide-react";
 import type { Route } from "@/types";
 import type { LayoutId as Layout } from "@/types";
 import { cn } from "@/lib/utils";
@@ -8,6 +8,7 @@ import { useTime } from "@/lib/clock";
 import Avatar from "@/components/Avatar";
 import TrackArt from "@/components/TrackArt";
 import { GearIcon, HomeIcon, LibraryIcon, SearchIcon } from "@/components/Icons";
+import PhoneQueue from "@/components/PhoneQueue";
 import type PlayerBar from "@/components/PlayerBar";
 import { ListenIcon } from "@/components/PlayerBar";
 import type { ComponentProps } from "react";
@@ -88,8 +89,12 @@ export default function MobileShell({ layout, route, overlay, initial, avatar, p
                 <span className="block text-[12px] text-muted truncate"><ArtistLink photo name={track.artist} /></span>
               </span>
             </button>
+            <div className="flex shrink-0">
             <button onClick={player.onListenTogether} aria-label="Listen together" className={cn("icon-btn h-10 min-w-[36px] shrink-0", player.listeners > 0 ? "text-accent" : "text-muted")}>
               <ListenIcon size={19} count={player.listeners} />
+            </button>
+            <button onClick={player.onToggleQueue} aria-label="Queue, shuffle and loop" className="icon-btn w-9 h-10 shrink-0 text-muted">
+              <ListMusic size={20} />
             </button>
             <button onClick={player.onTogglePlay} aria-label={isPlaying ? "Pause" : "Play"} className="icon-btn w-10 h-10 shrink-0">
               {isPlaying ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}
@@ -97,6 +102,7 @@ export default function MobileShell({ layout, route, overlay, initial, avatar, p
             <button onClick={player.onNext} aria-label="Next" className="icon-btn w-10 h-10 shrink-0">
               <SkipForward size={20} fill="currentColor" />
             </button>
+            </div>
           </div>
           <span
             aria-hidden="true"
@@ -128,6 +134,7 @@ export default function MobileShell({ layout, route, overlay, initial, avatar, p
           <Avatar src={avatar} initial={initial} className="w-6 h-6 rounded-full bg-elevated-2 text-[11px] font-semibold overflow-hidden" />,
         )}
       </nav>
+      {player.showQueue && <PhoneQueue player={player} />}
     </div>
   );
 }

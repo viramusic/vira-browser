@@ -43,6 +43,7 @@ export default {
         "2xl": "20px",
       },
       keyframes: {
+        "slide-up": { from: { transform: "translateY(100%)" }, to: { transform: "none" } },
         "scale-in": {
           "0%": { opacity: "0", transform: "scale(0.97) translateY(4px)" },
           "100%": { opacity: "1", transform: "scale(1) translateY(0)" },
@@ -57,6 +58,7 @@ export default {
         },
       },
       animation: {
+        "slide-up": "slide-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both",
         "scale-in": "scale-in 140ms ease-out both",
         "fade-in": "fade-in 140ms ease-out both",
         shimmer: "shimmer 1.6s ease-in-out infinite",
