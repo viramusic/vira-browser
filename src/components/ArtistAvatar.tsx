@@ -12,7 +12,7 @@ async function lookup(name: string) {
     active++;
     try {
         const result = await apiFetch<{ image: string }>(
-            "/api/v1/catalog/artist/photo?name=" +
+            "/v1/catalog/artist/photo?name=" +
                 encodeURIComponent(mainArtist(name)),
         );
         return result.image;

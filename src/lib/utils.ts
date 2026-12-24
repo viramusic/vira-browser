@@ -21,7 +21,7 @@ export function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
-const API_HOST = "https://api.vira.wtf";
+const API_HOST = "https://open.vira.wtf";
 
 /**
  * Where the Vira API lives. On the web it's the same origin: the host proxies /api to the

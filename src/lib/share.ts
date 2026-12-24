@@ -42,11 +42,11 @@ export function shareId(track: Track): string | null {
 }
 
 export async function loadSharedTrack(id: string): Promise<Track> {
-  return mapTrack((await apiFetch<{ item: any }>(`/api/v1/share/tracks/${id}`)).item);
+  return mapTrack((await apiFetch<{ item: any }>(`/v1/share/tracks/${id}`)).item);
 }
 
 export async function loadSharedPlaylist(id: string) {
-  const json = await apiFetch<{ playlist: SavedPlaylist; owner: string }>(`/api/v1/share/playlists/${id}`);
+  const json = await apiFetch<{ playlist: SavedPlaylist; owner: string }>(`/v1/share/playlists/${id}`);
   return { ...mapSavedPlaylistToUi(json.playlist), owner: json.owner };
 }
 export type SharedPlaylist = Awaited<ReturnType<typeof loadSharedPlaylist>>;

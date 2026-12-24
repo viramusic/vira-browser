@@ -45,7 +45,7 @@ export function useProfile(user: AuthUser | null) {
             const name = patch.displayName?.trim();
             if (name) {
                 setAccountName(name);
-                void apiFetch("/api/v1/me", {
+                void apiFetch("/v1/me", {
                     method: "PATCH",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ username: name }),
@@ -76,7 +76,7 @@ export function useProfile(user: AuthUser | null) {
         if (!user?.email) return;
         let live = true;
         apiFetch<{ user: { profileImage?: string | null; username?: string } }>(
-            "/api/v1/auth/me",
+            "/v1/auth/me",
         )
             .then((r) => {
                 if (!live) return;
@@ -90,11 +90,11 @@ export function useProfile(user: AuthUser | null) {
     }, [user?.email, setAvatar]);
     const setPicture = useCallback(async (file: File | null) => {
         if (!file) {
-            await apiFetch("/api/v1/me/avatar", { method: "DELETE" });
+            await apiFetch("/v1/me/avatar", { method: "DELETE" });
             return setAvatar(null);
         }
         const res = await apiFetch<{ profileImage: string }>(
-            "/api/v1/me/avatar",
+            "/v1/me/avatar",
             {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },

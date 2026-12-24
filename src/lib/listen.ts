@@ -47,10 +47,10 @@ export type RoomInvite = {
 };
 
 export const peekRoom = (code: string) =>
-    apiFetch<RoomInvite>(`/api/v1/share/listen/${code}`);
+    apiFetch<RoomInvite>(`/v1/share/listen/${code}`);
 
 const endRoom = (code: string) =>
-    apiFetch(`/api/v1/listen/${code}`, { method: "DELETE" }).catch(() => {});
+    apiFetch(`/v1/listen/${code}`, { method: "DELETE" }).catch(() => {});
 
 const SAVED = "vira.listen"; // for this tab only, so a reload can carry on
 export function savedRoom(): { code: string; role: Room["role"] } | null {
@@ -73,7 +73,7 @@ async function clockOffset(): Promise<number> {
         try {
             const sent = Date.now();
             const { now } = (await (
-                await fetch(`${API_ORIGIN}/api/v1/listen/clock`)
+                await fetch(`${API_ORIGIN}/v1/listen/clock`)
             ).json()) as { now: number };
             const trip = Date.now() - sent;
             if (Number.isFinite(now) && trip < best.trip)
@@ -224,7 +224,7 @@ export function useListenTogether(options: Options) {
         }
         sending.current = true;
         try {
-            await apiFetch(`/api/v1/listen/${r.code}`, {
+            await apiFetch(`/v1/listen/${r.code}`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -367,7 +367,7 @@ export function useListenTogether(options: Options) {
                 let joined = false;
                 let misses = 0;
                 stopFeed.current = liveEvents<RoomEvent>(
-                    `/api/v1/listen/${code}/stream?${as === "guest" ? "as=guest" : "requests=1"}`,
+                    `/v1/listen/${code}/stream?${as === "guest" ? "as=guest" : "requests=1"}`,
                     {
                         onData: (e) => {
                             if (e.ended)
@@ -462,7 +462,7 @@ export function useListenTogether(options: Options) {
     );
 
     const start = useCallback(async () => {
-        const { code } = await apiFetch<{ code: string }>("/api/v1/listen", {
+        const { code } = await apiFetch<{ code: string }>("/v1/listen", {
             method: "POST",
         });
         const problem = await enter(code, "host");
@@ -492,7 +492,7 @@ export function useListenTogether(options: Options) {
                 "Files on your device can't be added to a room.",
             );
         try {
-            await apiFetch(`/api/v1/listen/${r.code}/queue`, {
+            await apiFetch(`/v1/listen/${r.code}/queue`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ tracks: songs }),

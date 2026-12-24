@@ -174,7 +174,7 @@ export function usePlaylists(userId: string | null) {
 
   const importSpotify = useCallback(async (url: string): Promise<string> => {
     const json = await apiFetch<{ playlist?: any; items?: any[] }>(
-      `/api/v1/import/spotify/playlist?url=${encodeURIComponent(url)}`,
+      `/v1/import/spotify/playlist?url=${encodeURIComponent(url)}`,
     );
     const name = json.playlist?.name || "Imported Spotify playlist";
     const description = json.playlist?.owner ? `Imported from Spotify - ${json.playlist.owner}` : "Imported from Spotify";

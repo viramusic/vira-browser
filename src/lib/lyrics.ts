@@ -30,7 +30,7 @@ export function fetchLyrics(track: Track): Promise<LyricsResult | null> {
         if (track.album) params.set("album", track.album);
         if (track.isrc) params.set("isrc", track.isrc);
         p = apiFetch<{ lyrics: LyricsResult | null }>(
-            `/api/v1/lyrics?${params.toString()}`,
+            `/v1/lyrics?${params.toString()}`,
         )
             .then((json) => json.lyrics ?? null)
             .catch((err) => {

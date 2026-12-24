@@ -38,7 +38,7 @@ export async function postListeningHistory(track: {
     id?: string;
 }) {
     try {
-        await apiFetch("/api/v1/history", {
+        await apiFetch("/v1/history", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -129,7 +129,7 @@ export async function getSimilarTracks(seed: Track): Promise<Track[]> {
     if (seed.id) params.set("id", seed.id);
     if (seed.sourceUrl) params.set("sourceUrl", seed.sourceUrl);
     try {
-        const res = await fetch(`${API_ORIGIN}/api/v1/similar?${params}`);
+        const res = await fetch(`${API_ORIGIN}/v1/similar?${params}`);
         if (res.ok) {
             const json = (await res.json()) as { items?: ApiTrack[] };
             if (json.items?.length) return json.items.map(mapTrack);
@@ -220,7 +220,7 @@ export function mapSavedPlaylistToUi(pl: SavedPlaylist) {
 /** All playlists, songs included. */
 export async function getMyPlaylists(): Promise<SavedPlaylist[]> {
     const json = await apiFetch<{ items: SavedPlaylist[] }>(
-        "/api/v1/me/playlists?full=1",
+        "/v1/me/playlists?full=1",
     );
     return json.items || [];
 }
@@ -245,7 +245,7 @@ export async function saveMyPlaylist(input: {
     }>;
 }): Promise<SavedPlaylist> {
     const json = await apiFetch<{ playlist: SavedPlaylist }>(
-        "/api/v1/me/playlists",
+        "/v1/me/playlists",
         {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -257,7 +257,7 @@ export async function saveMyPlaylist(input: {
 
 export async function deleteMyPlaylist(id: string): Promise<void> {
     await apiFetch<{ ok: boolean }>(
-        `/api/v1/me/playlists/${encodeURIComponent(id)}`,
+        `/v1/me/playlists/${encodeURIComponent(id)}`,
         { method: "DELETE" },
     );
 }
@@ -272,7 +272,7 @@ export async function updateMyPlaylist(
     },
 ): Promise<SavedPlaylist> {
     const json = await apiFetch<{ playlist: SavedPlaylist }>(
-        `/api/v1/me/playlists/${encodeURIComponent(id)}`,
+        `/v1/me/playlists/${encodeURIComponent(id)}`,
         {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
@@ -297,7 +297,7 @@ export async function addTrackToMyPlaylist(
     },
 ): Promise<{ item: any; added: boolean }> {
     return apiFetch<{ item: any; added: boolean }>(
-        `/api/v1/me/playlists/${encodeURIComponent(id)}/tracks`,
+        `/v1/me/playlists/${encodeURIComponent(id)}/tracks`,
         {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -311,7 +311,7 @@ export async function removeTrackFromMyPlaylist(
     trackId: string,
 ): Promise<void> {
     await apiFetch<{ ok: boolean }>(
-        `/api/v1/me/playlists/${encodeURIComponent(playlistId)}/tracks/${encodeURIComponent(trackId)}`,
+        `/v1/me/playlists/${encodeURIComponent(playlistId)}/tracks/${encodeURIComponent(trackId)}`,
         {
             method: "DELETE",
         },
@@ -466,13 +466,13 @@ export type OnboardingState = {
 };
 
 export async function getOnboardingState(): Promise<OnboardingState> {
-    return apiFetch<OnboardingState>("/api/v1/me/onboarding");
+    return apiFetch<OnboardingState>("/v1/me/onboarding");
 }
 
 export async function updateOnboardingState(
     input: Partial<OnboardingState>,
 ): Promise<OnboardingState> {
-    return apiFetch<OnboardingState>("/api/v1/me/onboarding", {
+    return apiFetch<OnboardingState>("/v1/me/onboarding", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),
@@ -483,7 +483,7 @@ export async function importPlaylistFromUrl(
     url: string,
 ): Promise<{ playlist: any; items: any[]; source?: string }> {
     return apiFetch<{ playlist: any; items: any[]; source?: string }>(
-        "/api/v1/import/playlist-url",
+        "/v1/import/playlist-url",
         {
             method: "POST",
             headers: { "Content-Type": "application/json" },

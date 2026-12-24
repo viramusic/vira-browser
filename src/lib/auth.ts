@@ -21,7 +21,7 @@ type StoredSession = {
     expiresAt?: string | null;
 };
 
-const API_BASE = `${API_ORIGIN}/api/v1`;
+const API_BASE = `${API_ORIGIN}/v1`;
 const WEB_SESSION_KEY = "vira_web_session_v1";
 let memorySession: StoredSession | null = null;
 

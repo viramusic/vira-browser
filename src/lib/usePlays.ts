@@ -59,7 +59,7 @@ export function usePlays(userId: string | null) {
             if (!session?.token) return;
             try {
                 const json = await apiFetch<{ items?: any[] }>(
-                    "/api/v1/history?limit=50",
+                    "/v1/history?limit=50",
                 );
                 if (cancelled) return;
                 setRemote(
@@ -104,7 +104,7 @@ export function usePlays(userId: string | null) {
     const clear = useCallback(async () => {
         setPlays([]);
         setRemote([]);
-        await apiFetch("/api/v1/history", { method: "DELETE" });
+        await apiFetch("/v1/history", { method: "DELETE" });
     }, []);
 
     const recent = useMemo(() => {

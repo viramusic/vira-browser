@@ -48,7 +48,7 @@ export function openPlaybackSocket({ onReady, onMessage }: Handlers): PlaybackSo
     const token = (await getSession().catch(() => null))?.token;
     if (closed || ws) return;
     if (!token) return again();
-    const socket = (ws = new WebSocket(apiSocketUrl("/api/v1/me/playback")));
+    const socket = (ws = new WebSocket(apiSocketUrl("/v1/me/playback")));
     window.clearTimeout(answerTimer);
     answerTimer = window.setTimeout(again, ANSWER_MS); // covers connecting too
     socket.onopen = () => socket.send(JSON.stringify({ type: "hello", token }));

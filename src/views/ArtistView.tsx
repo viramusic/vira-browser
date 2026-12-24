@@ -31,7 +31,7 @@ type Page = {
     release?: Release;
     all?: boolean;
 };
-const base = "/api/v1/catalog/";
+const base = "/v1/catalog/";
 const heading = "text-xl font-bold tracking-tight";
 const pill =
     "inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold";

@@ -13,7 +13,7 @@ export async function findVideo(track: Track): Promise<string | null> {
         id: track.id,
     });
     if (track.sourceUrl) params.set("sourceUrl", track.sourceUrl);
-    const res = await fetch(`${API_ORIGIN}/api/v1/video?${params}`);
+    const res = await fetch(`${API_ORIGIN}/v1/video?${params}`);
     return res.ok
         ? (((await res.json()) as { video?: { id: string } | null }).video
               ?.id ?? null)
@@ -25,7 +25,7 @@ export const prepareVideo = (videoId: string) =>
     void (
         hasEngine()
             ? prepare(videoId, { video: true })
-            : fetch(`${API_ORIGIN}/api/v1/video/${videoId}/stream`)
+            : fetch(`${API_ORIGIN}/v1/video/${videoId}/stream`)
     ).catch(() => {});
 
 export async function getVideoStreams(
@@ -46,12 +46,12 @@ export async function getVideoStreams(
         };
     }
     const res = await fetch(
-        `${API_ORIGIN}/api/v1/video/${videoId}/stream${fresh ? "?fresh=1" : ""}`,
+        `${API_ORIGIN}/v1/video/${videoId}/stream${fresh ? "?fresh=1" : ""}`,
     );
     if (!res.ok) throw new Error("This video can't be played right now.");
     const { audioUrl } = (await res.json()) as { audioUrl: string };
     return {
         audioUrl: mediaUrl(audioUrl),
-        videoUrl: `${API_ORIGIN}/api/v1/video/${videoId}/picture`,
+        videoUrl: `${API_ORIGIN}/v1/video/${videoId}/picture`,
     };
 }

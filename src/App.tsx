@@ -497,7 +497,7 @@ function MainApp({
                     () => ({}) as Record<string, string>,
                 );
                 let res = await fetch(
-                    `${API_ORIGIN}/api/v1/resolve/${q}${qs ? `?${qs}` : ""}`,
+                    `${API_ORIGIN}/v1/resolve/${q}${qs ? `?${qs}` : ""}`,
                     { headers },
                 );
                 // Too many lookups at once isn't a broken song: wait as long as the server asks, then try again.
@@ -508,7 +508,7 @@ function MainApp({
                     );
                     await new Promise((r) => setTimeout(r, wait * 1000));
                     res = await fetch(
-                        `${API_ORIGIN}/api/v1/resolve/${q}${qs ? `?${qs}` : ""}`,
+                        `${API_ORIGIN}/v1/resolve/${q}${qs ? `?${qs}` : ""}`,
                         { headers },
                     );
                 }
