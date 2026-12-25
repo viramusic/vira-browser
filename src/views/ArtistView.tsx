@@ -2,12 +2,13 @@ import { mainArtist } from "@/lib/artists";
 import ArtistAvatar from "@/components/ArtistAvatar";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, ChevronRight, Disc3, Play, X } from "lucide-react";
-import { ArtistContext } from "@/components/ArtistLink";
+import { AlbumContext, ArtistContext } from "@/components/ArtistLink";
 import { Backdrop } from "@/components/Modal";
 import TrackArt from "@/components/TrackArt";
 import TrackRow from "@/components/TrackRow";
 import { useActions } from "@/lib/actions";
 import { apiFetch } from "@/lib/viraApi";
+import type { CatalogAlbum } from "@/lib/catalog";
 import type { Track } from "@/types";
 
 type Artist = { id: number; name: string; image: string };
@@ -46,22 +47,44 @@ export default function ArtistBrowser({ children }: { children: ReactNode }) {
     );
     // A combined name such as "Drake, Future" opens the main artist, who has a page.
     const open = useCallback(
-        (combined: string) =>
+        (combined: string, id?: number) =>
             setStack((prev) => {
-                const name = mainArtist(combined);
+                const name = id ? combined : mainArtist(combined);
                 const current = prev[prev.length - 1];
+                // An album opened on its own has no artist page under it to go back to.
+                if (
+                    current?.name === name &&
+                    current.release &&
+                    !current.profile
+                )
+                    return [...prev, { name, id: current.id }];
                 if (current?.name === name)
                     return current.release || current.all
                         ? prev.slice(0, -1)
                         : prev;
-                return [...prev, { name }];
+                return [...prev, { name, id }];
             }),
         [],
+    );
+    const openAlbum = useCallback(
+        (album: CatalogAlbum) =>
+            push({
+                name: album.artist.name,
+                id: album.artist.id,
+                release: {
+                    id: album.id,
+                    title: album.title,
+                    cover: album.cover,
+                    date: "",
+                    kind: album.kind,
+                },
+            }),
+        [push],
     );
     const [error, setError] = useState("");
     const [retry, setRetry] = useState(0);
     useEffect(() => {
-        if (!page || page.profile) return;
+        if (!page || page.profile || page.release) return;
         const controller = new AbortController();
         setError("");
         const query = page.id
@@ -103,7 +126,9 @@ export default function ArtistBrowser({ children }: { children: ReactNode }) {
     };
     return (
         <ArtistContext.Provider value={open}>
-            {children}
+            <AlbumContext.Provider value={openAlbum}>
+                {children}
+            </AlbumContext.Provider>
             {page && (
                 <Backdrop
                     onClose={close}
@@ -138,7 +163,18 @@ export default function ArtistBrowser({ children }: { children: ReactNode }) {
                             key={stack.length}
                             className="flex-1 overflow-y-auto overscroll-contain pb-12"
                         >
-                            {!page.profile ? (
+                            {page.release ? (
+                                <Discography
+                                    artist={
+                                        page.profile ?? {
+                                            name: page.name,
+                                            image: "",
+                                            releases: [],
+                                        }
+                                    }
+                                    release={page.release}
+                                />
+                            ) : !page.profile ? (
                                 <div
                                     role="status"
                                     className="text-center py-24 text-muted"
@@ -153,11 +189,8 @@ export default function ArtistBrowser({ children }: { children: ReactNode }) {
                                         </button>
                                     )}
                                 </div>
-                            ) : page.release || page.all ? (
-                                <Discography
-                                    artist={page.profile}
-                                    release={page.release}
-                                />
+                            ) : page.all ? (
+                                <Discography artist={page.profile} />
                             ) : (
                                 <Overview
                                     artist={page.profile}
@@ -414,7 +447,7 @@ function Discography({
     artist,
     release,
 }: {
-    artist: Profile;
+    artist: Pick<Profile, "name" | "image" | "releases">;
     release?: Release;
 }) {
     const { playTracks } = useActions();

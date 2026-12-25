@@ -1,8 +1,11 @@
 import ArtistAvatar from "@/components/ArtistAvatar";
+import type { CatalogAlbum } from "@/lib/catalog";
 import { createContext, Fragment, useContext } from "react";
 import { cleanArtistName, mainArtist, splitArtists } from "@/lib/artists";
 
-export const ArtistContext = createContext<(name: string) => void>(() => {});
+/** Opens an artist's page. The id picks the right one when several share a name. */
+export const ArtistContext = createContext<(name: string, id?: number) => void>(() => {});
+export const AlbumContext = createContext<(album: CatalogAlbum) => void>(() => {});
 
 const NOT_AN_ARTIST = /^(unknown( artist)?|local file|various artists)$/i;
 

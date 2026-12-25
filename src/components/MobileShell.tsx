@@ -123,9 +123,9 @@ export default function MobileShell({ layout, route, overlay, initial, avatar, p
           studio && "bg-panel",
         )}
       >
-        {tab("Home", !overlay && route.view === "home", () => onNavigate({ view: "home" }), <HomeIcon />)}
+        {tab("Home", !overlay && (route.view === "home" || route.view === "discover"), () => onNavigate({ view: "home" }), <HomeIcon />)}
         {tab("Search", overlay === "search", () => onOpen("search"), <SearchIcon />)}
-        {tab("Library", !overlay && route.view !== "home", () => onNavigate({ view: "library" }), <LibraryIcon />)}
+        {tab("Library", !overlay && route.view !== "home" && route.view !== "discover", () => onNavigate({ view: "library" }), <LibraryIcon />)}
         {tab("Settings", overlay === "settings", () => onOpen("settings"), <GearIcon />)}
         {tab(
           "You",

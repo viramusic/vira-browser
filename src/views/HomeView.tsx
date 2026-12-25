@@ -1,6 +1,7 @@
 import ArtistLink from "@/components/ArtistLink";
 import { Check, ChevronLeft, ChevronRight, ListPlus, Loader2, Play, SlidersHorizontal } from "lucide-react";
 import TrackArt from "@/components/TrackArt";
+import { SuggestedRow } from "@/views/DiscoverView";
 import { useEffect, useRef, useState } from "react";
 import WaveCanvas from "@/components/WaveCanvas";
 import Modal from "@/components/Modal";
@@ -430,6 +431,7 @@ export default function HomeView({ config, isPlaying, localTracks, recentTracks,
           {layout === "classic" && recent}
           <MixesRow userId={userId} seeds={mixSeeds} onSave={onSaveMix} />
           {forYou?.map((s) => <CoverRow key={s.key} name="vira-picks" title={s.title} tracks={s.tracks} />)}
+          <SuggestedRow title={<SectionTitle title={["Suggested", "for you"]} />} seeds={mixSeeds} userId={userId} />
           {layout !== "classic" && recent}
 
           <section className="vira-trending relative mt-10 pr-6">

@@ -21,6 +21,7 @@ export type BuiltInCollection = "liked" | "recent" | "local";
 export type Route =
     | { view: "home" }
     | { view: "library" }
+    | { view: "discover" }
     | { view: "collection"; id: string };
 
 export type QueueSource = "manual" | "recommended";
